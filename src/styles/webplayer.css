@@ -391,13 +391,21 @@ html[lang="fa"] .wp__infotext { line-height: 1.8; }
 .wp.is-muted .wp__vol-off { display: block; }
 .wp__noscript { padding: var(--space-lg); border-radius: var(--radius-panel); background: var(--color-paper-2); color: var(--color-ink); }
 
-.wp__back {
+.wp__sidefoot {
   flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2xs);
+  margin: 0 var(--space-sm) var(--space-sm);
+}
+.wp__back {
+  flex: 0 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--space-2xs);
   min-height: 40px;
-  margin: 0 var(--space-sm) var(--space-sm);
   padding: var(--space-xs) var(--space-md);
   border-radius: var(--radius-panel);
   color: var(--color-ink-2);
@@ -407,6 +415,21 @@ html[lang="fa"] .wp__infotext { line-height: 1.8; }
   transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
 }
 .wp__back:hover, .wp__back:focus-visible { color: var(--color-ink); background: color-mix(in oklab, var(--color-ink) 8%, transparent); }
+.wp__lang {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-panel);
+  color: var(--color-ink-2);
+  font-size: 12px;
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+.wp__lang:hover, .wp__lang:focus-visible { color: var(--color-ink); background: color-mix(in oklab, var(--color-ink) 8%, transparent); }
 .wp__fs .wp__fs-off { display: none; }
 .wp__fs[aria-pressed="true"] .wp__fs-on { display: none; }
 .wp__fs[aria-pressed="true"] .wp__fs-off { display: block; }
@@ -440,8 +463,10 @@ html[lang="fa"] .wp__infotext { line-height: 1.8; }
   .wp__lib { display: none; }
   .wp__top { grid-template-columns: minmax(0, 1fr) auto; padding-inline: var(--space-sm); }
   .wp__hist { display: none; }
-  .wp__back { margin: 0; padding: var(--space-2xs); width: 40px; height: 40px; justify-content: center; }
+  .wp__sidefoot { margin: 0; }
+  .wp__back { padding: var(--space-2xs); width: 40px; height: 40px; justify-content: center; }
   .wp__back-text { display: none; }
+  .wp__lang { padding: var(--space-2xs) var(--space-xs); }
   .wp__scroll { padding-inline: var(--space-md); }
   .wp-quick { grid-template-columns: minmax(0, 1fr); }
   .wp-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }

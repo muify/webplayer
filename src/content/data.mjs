@@ -3,6 +3,8 @@ export const UI = {
   "en": {
     "region": "Muify web player",
     "backToSite": "Back to site",
+    "otherLang": "فارسی",
+    "otherLangTitle": "Switch to Persian",
     "fullscreen": "Full screen",
     "exitFullscreen": "Exit full screen",
     "playerTitle": "μ Player | Muify",
@@ -58,6 +60,8 @@ export const UI = {
   "fa": {
     "region": "پلیر وب μ",
     "backToSite": "بازگشت به سایت",
+    "otherLang": "English",
+    "otherLangTitle": "تغییر زبان به انگلیسی",
     "fullscreen": "تمام‌صفحه",
     "exitFullscreen": "خروج از تمام‌صفحه",
     "playerTitle": "پلیر μ",

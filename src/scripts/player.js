@@ -757,6 +757,12 @@
     } catch (err) { /* action handlers are best-effort */ }
   }
 
+  /* the language switch remembers the target before the page changes */
+  var langLink = $(".wp__lang");
+  if (langLink) {
+    langLink.addEventListener("click", function () { writePref("muify-lang", langLink.getAttribute("hreflang")); });
+  }
+
   /* ---------- init ---------- */
   writePref("muify-lang", data.lang);
   var hour = new Date().getHours();

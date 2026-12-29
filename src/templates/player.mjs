@@ -100,6 +100,10 @@ function renderPlayerApp(lang, opts = {}) {
   const u = UI[lang];
   const base = normalizeBase(opts.base);
   const homeHref = opts.homeHref || "/";
+  const altHref = opts.altHref || homeHref;
+  const altLang = lang === "fa" ? "en" : "fa";
+  const altLabel = u.otherLang;
+  const altTitle = u.otherLangTitle;
   const tracks = tracksFor(base);
   const first = tracks.find((t) => t.id === "sample-kai-engel-harbor") || tracks[0];
   const playlists = STARTER_PLAYLISTS;
@@ -136,7 +140,7 @@ function renderPlayerApp(lang, opts = {}) {
         <aside class="wp__side" aria-label="${u.viewsLabel}">
           <a class="wp__brand" href="${homeHref}" aria-label="${u.backToSite}">
             <img src="${base}/assets/brand/muify-icon.svg" width="28" height="28" alt="">
-            
+            ${lang === "fa" ? "" : "<span>Muify</span>"}
           </a>
           <nav class="wp__nav" aria-label="${u.viewsLabel}">
             <button class="wp__navbtn is-active" type="button" data-view="home" aria-current="page">${icon("home", "icon icon--20")}<span>${u.home}</span></button>
@@ -149,7 +153,10 @@ function renderPlayerApp(lang, opts = {}) {
             ${sidePlaylists}
             </ul>
           </div>
-          <a class="wp__back" href="${homeHref}">${icon(lang === "fa" ? "chevron-right" : "chevron-left", "icon icon--20")}<span class="wp__back-text">${u.backToSite}</span></a>
+          <div class="wp__sidefoot">
+            <a class="wp__back" href="${homeHref}">${icon(lang === "fa" ? "chevron-right" : "chevron-left", "icon icon--20")}<span class="wp__back-text">${u.backToSite}</span></a>
+            <a class="wp__lang" href="${altHref}" hreflang="${altLang}" lang="${altLang}" title="${altTitle}" aria-label="${altTitle}">${altLabel}</a>
+          </div>
         </aside>
 
         <div class="wp__main">
@@ -285,6 +292,8 @@ export function renderPlayerPage(lang, opts = {}) {
   const base = normalizeBase(opts.base);
   const playerHref = opts.playerHref || "/";
   const homeHref = opts.homeHref || "/";
+  const otherLang = lang === "fa" ? "en" : "fa";
+  const altHref = opts.altHref || playerHref;
   const dir = DIR[lang] || "ltr";
   return `<!doctype html>
 <html lang="${lang}" dir="${dir}">
@@ -292,6 +301,7 @@ export function renderPlayerPage(lang, opts = {}) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>${u.playerTitle}</title>
+  <script>(function(){try{var p=window.localStorage.getItem("muify-lang");if(p==="${otherLang}"&&window.location.pathname!==${JSON.stringify(altHref)}){window.location.replace(${JSON.stringify(altHref)});}}catch(e){}})();</script>
   <meta name="description" content="${u.playerDescription}">
   <meta name="theme-color" content="#1ed760">
   <meta name="color-scheme" content="dark">
@@ -305,7 +315,7 @@ export function renderPlayerPage(lang, opts = {}) {
 <body class="player-page">
   ${SPRITE}
   <main class="player-root">
-${renderPlayerApp(lang, { base, homeHref })}
+${renderPlayerApp(lang, { base, homeHref, altHref })}
   </main>
   <script src="${base}/scripts/player.js" defer></script>
 </body>

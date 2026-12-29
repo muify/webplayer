@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /* Builds the standalone Muify web player: static HTML/CSS/JS/audio, no runtime, no dependencies.
+ * Bilingual: every deployment ships both languages with a switch link and a remembered preference.
  * Output:
- *   out/local     preview bundle (player/ = Persian, webplayer/ = English)
- *   out/pages     GitHub Pages bundle for muify/webplayer (English at /webplayer/)
- *   out/server    Persian player bundle deployed under /player/ on the Muify server */
+ *   out/local     preview bundle (player/ = Persian root + English under en/, webplayer/ = English root + Persian under fa/)
+ *   out/pages     GitHub Pages bundle for muify/webplayer (English at /webplayer/, Persian at /webplayer/fa/)
+ *   out/server    Persian player bundle deployed under /player/ on the Muify server (Persian at /player/, English at /player/en/) */
 import { cp, mkdir, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -45,11 +46,23 @@ async function copyStatic(dest) {
   }
 }
 
-async function writeBundle(dest, lang, opts) {
+/* Root language at dest/index.html, the other language under dest/<lang>/index.html.
+ * All asset paths stay on the deployment base so both pages share one copy of the audio. */
+async function writeBundle(dest, { base, playerHref, rootLang, rootHome, altHome }) {
+  const altLang = rootLang === "fa" ? "en" : "fa";
+  const altHref = `${playerHref}${altLang}/`;
   await mkdir(dest, { recursive: true });
   await copyStatic(dest);
-  await writeFile(path.join(dest, "index.html"), renderPlayerPage(lang, opts));
-  await writeFile(path.join(dest, "manifest.webmanifest"), manifest(lang, opts.base, opts.playerHref));
+  await writeFile(
+    path.join(dest, "index.html"),
+    renderPlayerPage(rootLang, { base, playerHref, homeHref: rootHome, altHref })
+  );
+  await writeFile(path.join(dest, "manifest.webmanifest"), manifest(rootLang, base, playerHref));
+  await mkdir(path.join(dest, altLang), { recursive: true });
+  await writeFile(
+    path.join(dest, altLang, "index.html"),
+    renderPlayerPage(altLang, { base, playerHref, homeHref: altHome, altHref: playerHref })
+  );
 }
 
 const notFound = `<!doctype html>
@@ -78,19 +91,43 @@ async function build() {
   await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
 
-  /* Local preview: /player/ (fa) and /webplayer/ (en) */
-  await writeBundle(path.join(out, "local", "player"), "fa", { base: "/player", playerHref: "/player/", homeHref: "/" });
-  await writeBundle(path.join(out, "local", "webplayer"), "en", { base: "/webplayer", playerHref: "/webplayer/", homeHref: "/" });
+  /* Local preview: /player/ (fa root, en under /player/en/) and /webplayer/ (en root, fa under /webplayer/fa/) */
+  await writeBundle(path.join(out, "local", "player"), {
+    base: "/player",
+    playerHref: "/player/",
+    rootLang: "fa",
+    rootHome: "/",
+    altHome: "/",
+  });
+  await writeBundle(path.join(out, "local", "webplayer"), {
+    base: "/webplayer",
+    playerHref: "/webplayer/",
+    rootLang: "en",
+    rootHome: "/",
+    altHome: "/",
+  });
 
-  /* GitHub Pages project site: https://muify.github.io/webplayer/ */
+  /* GitHub Pages project site: https://muify.github.io/webplayer/ (English root, Persian /webplayer/fa/) */
   const pages = path.join(out, "pages");
-  await writeBundle(pages, "en", { base: "/webplayer", playerHref: "/webplayer/", homeHref: "https://muify.github.io/" });
+  await writeBundle(pages, {
+    base: "/webplayer",
+    playerHref: "/webplayer/",
+    rootLang: "en",
+    rootHome: "https://muify.github.io/",
+    altHome: "https://muify.github.io/",
+  });
   await writeFile(path.join(pages, "404.html"), notFound);
   await writeFile(path.join(pages, ".nojekyll"), "");
   await writeFile(path.join(pages, "robots.txt"), "User-agent: *\nAllow: /\n");
 
-  /* Server bundle: copied to /srv/muify-site/player/ (Persian at /player/) */
-  await writeBundle(path.join(out, "server"), "fa", { base: "/player", playerHref: "/player/", homeHref: "/" });
+  /* Server bundle: copied to /srv/muify-site/player/ (Persian root /player/, English /player/en/) */
+  await writeBundle(path.join(out, "server"), {
+    base: "/player",
+    playerHref: "/player/",
+    rootLang: "fa",
+    rootHome: "/",
+    altHome: "/en/",
+  });
 
   console.log("built out/local, out/pages, out/server");
 }
