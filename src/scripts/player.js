@@ -1,6 +1,8 @@
 /* Muify web player: four-zone shell driven by the bundled starter library.
  * Only the seven starter tracks embedded in #wp-data can be played.
- * User preferences (likes, volume, shuffle, repeat) are kept in localStorage. */
+ * Search combines the starter library with the Muify Cloud Archive search API
+ * (debounced, abortable, cached) for metadata results.
+ * User preferences (likes, volume, shuffle, repeat, language) live in localStorage. */
 (function () {
   "use strict";
 
@@ -23,6 +25,24 @@
   var allIds = tracks.map(function (t) { return t.id; });
   var playlistById = {};
   data.playlists.forEach(function (p) { playlistById[p.id] = p; });
+  var searchText = {};
+  tracks.forEach(function (t) {
+    searchText[t.id] = (t.title + " " + t.artist + " " + t.album).toLowerCase();
+  });
+
+  var searchUrl = typeof data.searchUrl === "string" ? data.searchUrl : "";
+  var SEARCH_LIMIT = 6;
+  var SEARCH_MIN_CHARS = 2;
+  var SEARCH_DEBOUNCE_MS = 260;
+  var SEARCH_TIMEOUT_MS = 8000;
+  var SEARCH_CACHE_MAX = 40;
+  var searchState = {
+    timer: 0,
+    controller: null,
+    pendingKey: "",
+    cache: Object.create(null),
+    cacheOrder: [],
+  };
 
   function $(sel) { return wp.querySelector(sel); }
   function $$(sel) { return Array.prototype.slice.call(wp.querySelectorAll(sel)); }
@@ -296,21 +316,207 @@
     }
   }
 
+  function searchValue(key, values) {
+    var out = key;
+    Object.keys(values).forEach(function (name) {
+      out = out.split("{" + name + "}").join(String(values[name]));
+    });
+    return out;
+  }
+
+  function initialChar(value) {
+    var text = String(value || "").trim();
+    return text ? text.charAt(0).toUpperCase() : "?";
+  }
+
+  function archiveResult(raw) {
+    var out = { artists: [], albums: [], tracks: [] };
+    if (!raw || typeof raw !== "object") return out;
+    var str = function (v) { return typeof v === "string" ? v.trim() : ""; };
+    var count = function (v) { var n = Number(v); return isFinite(n) && n > 0 ? Math.floor(n) : 0; };
+    if (Array.isArray(raw.artists)) {
+      out.artists = raw.artists.filter(function (item) { return item && typeof item === "object"; }).slice(0, SEARCH_LIMIT).map(function (item) {
+        return { name: str(item.name), albums: count(item.albumCount), tracks: count(item.trackCount) };
+      }).filter(function (item) { return item.name; });
+    }
+    if (Array.isArray(raw.albums)) {
+      out.albums = raw.albums.filter(function (item) { return item && typeof item === "object"; }).slice(0, SEARCH_LIMIT).map(function (item) {
+        return { title: str(item.title), artist: str(item.artistName), year: count(item.year) };
+      }).filter(function (item) { return item.title; });
+    }
+    if (Array.isArray(raw.tracks)) {
+      out.tracks = raw.tracks.filter(function (item) { return item && typeof item === "object"; }).slice(0, SEARCH_LIMIT).map(function (item) {
+        var artists = Array.isArray(item.artists) ? item.artists.map(str).filter(Boolean) : [];
+        var audio = item.audio && typeof item.audio === "object" ? item.audio : {};
+        return {
+          title: str(item.title),
+          artists: artists,
+          album: str(item.albumTitle),
+          duration: count(item.durationMs) / 1000,
+          playable: audio.available === true || audio.status === "available",
+        };
+      }).filter(function (item) { return item.title; });
+    }
+    return out;
+  }
+
+  function archiveHTML(result) {
+    var artists = result.artists.map(function (a) {
+      var meta = searchValue(ui.searchArtistMeta, { albums: a.albums, tracks: a.tracks });
+      return '<li class="wp-archcard"><span class="wp-archart wp-archart--round" aria-hidden="true">' + esc(initialChar(a.name)) + '</span>' +
+        '<span class="wp-archmeta"><span class="wp-archname">' + esc(a.name) + '</span><span class="wp-archsub">' + esc(meta) + "</span></span></li>";
+    }).join("");
+    var albums = result.albums.map(function (a) {
+      var sub = [a.artist, a.year > 0 ? String(a.year) : ""].filter(Boolean).join(", ");
+      return '<li class="wp-archcard"><span class="wp-archart" aria-hidden="true">' + esc(initialChar(a.title)) + '</span>' +
+        '<span class="wp-archmeta"><span class="wp-archname">' + esc(a.title) + '</span><span class="wp-archsub">' + esc(sub) + "</span></span></li>";
+    }).join("");
+    var tracks = result.tracks.map(function (t) {
+      var badge = '<span class="wp-arow__badge' + (t.playable ? " is-playable" : "") + '">' + esc(t.playable ? ui.searchPlayable : ui.searchInArchive) + "</span>";
+      var dur = t.duration > 0 ? '<span class="wp-arow__dur num">' + esc(fmt(t.duration)) + "</span>" : '<span class="wp-arow__dur num"></span>';
+      return '<li class="wp-arow"><span class="wp-arow__art" aria-hidden="true">' + esc(initialChar(t.title)) + "</span>" +
+        '<span class="wp-arow__main"><span class="wp-arow__title">' + esc(t.title) + '</span><span class="wp-arow__artist">' + esc(t.artists.join(", ")) + "</span></span>" +
+        '<span class="wp-arow__album">' + esc(t.album) + "</span>" + badge + dur + "</li>";
+    }).join("");
+    return { artists: artists, albums: albums, tracks: tracks };
+  }
+
+  function setSearchStatus(message) {
+    var status = $("#wp-search-status");
+    if (status) status.textContent = message || "";
+    var results = $("#wp-archive-results");
+    if (results && message) results.hidden = true;
+  }
+
+  function renderArchiveResult(result) {
+    var results = $("#wp-archive-results");
+    if (!results) return;
+    var hasAny = result.artists.length + result.albums.length + result.tracks.length > 0;
+    if (!hasAny) {
+      setSearchStatus(ui.searchArchiveEmpty);
+      return;
+    }
+    var html = archiveHTML(result);
+    var artistsEl = $("#wp-archive-artists");
+    var albumsEl = $("#wp-archive-albums");
+    var tracksEl = $("#wp-archive-tracks");
+    artistsEl.innerHTML = html.artists;
+    albumsEl.innerHTML = html.albums;
+    tracksEl.innerHTML = html.tracks;
+    $("#wp-archive-artists-group").hidden = result.artists.length === 0;
+    $("#wp-archive-albums-group").hidden = result.albums.length === 0;
+    $("#wp-archive-tracks-group").hidden = result.tracks.length === 0;
+    setSearchStatus("");
+    results.hidden = false;
+  }
+
+  function storeArchiveResult(key, result) {
+    if (!searchState.cache[key]) searchState.cacheOrder.push(key);
+    searchState.cache[key] = result;
+    while (searchState.cacheOrder.length > SEARCH_CACHE_MAX) {
+      delete searchState.cache[searchState.cacheOrder.shift()];
+    }
+  }
+
+  function cancelArchivePending() {
+    if (searchState.timer) {
+      window.clearTimeout(searchState.timer);
+      searchState.timer = 0;
+    }
+    if (searchState.controller) {
+      try { searchState.controller.abort(); } catch (err) { /* ignore */ }
+      searchState.controller = null;
+    }
+    searchState.pendingKey = "";
+  }
+
+  function requestArchive(key, query) {
+    if (!searchUrl) {
+      setSearchStatus(ui.searchArchiveError);
+      return;
+    }
+    searchState.pendingKey = key;
+    var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    searchState.controller = controller;
+    var timedOut = false;
+    var timeout = window.setTimeout(function () {
+      timedOut = true;
+      if (controller) { try { controller.abort(); } catch (err) { /* ignore */ } }
+    }, SEARCH_TIMEOUT_MS);
+    var sep = searchUrl.indexOf("?") === -1 ? "?" : "&";
+    var url = searchUrl + sep + "q=" + encodeURIComponent(query) + "&type=all&limit=" + SEARCH_LIMIT;
+    fetch(url, {
+      headers: { Accept: "application/json" },
+      credentials: "omit",
+      signal: controller ? controller.signal : undefined,
+    })
+      .then(function (response) {
+        if (!response.ok) {
+          var failure = new Error("search failed");
+          failure.status = response.status;
+          throw failure;
+        }
+        return response.json();
+      })
+      .then(function (json) {
+        window.clearTimeout(timeout);
+        if (searchState.pendingKey !== key) return;
+        searchState.controller = null;
+        searchState.pendingKey = "";
+        var result = archiveResult(json);
+        storeArchiveResult(key, result);
+        renderArchiveResult(result);
+      })
+      .catch(function (error) {
+        window.clearTimeout(timeout);
+        if (error && error.name === "AbortError" && !timedOut) return;
+        if (searchState.pendingKey !== key) return;
+        searchState.controller = null;
+        searchState.pendingKey = "";
+        setSearchStatus(error && error.status === 429 ? ui.searchArchiveBusy : ui.searchArchiveError);
+      });
+  }
+
+  function scheduleArchiveSearch(raw) {
+    var query = String(raw || "").trim();
+    cancelArchivePending();
+    var results = $("#wp-archive-results");
+    if (!query) {
+      setSearchStatus("");
+      if (results) results.hidden = true;
+      return;
+    }
+    if (query.length < SEARCH_MIN_CHARS) {
+      setSearchStatus(ui.searchArchiveHint);
+      return;
+    }
+    var key = query.toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(searchState.cache, key)) {
+      setSearchStatus("");
+      renderArchiveResult(searchState.cache[key]);
+      return;
+    }
+    setSearchStatus(ui.searchArchiveLoading);
+    searchState.timer = window.setTimeout(function () {
+      searchState.timer = 0;
+      requestArchive(key, query);
+    }, SEARCH_DEBOUNCE_MS);
+  }
+
   function renderSearch() {
-    var q = ($("#wp-q").value || "").trim().toLowerCase();
+    var raw = $("#wp-q").value || "";
+    var q = raw.trim().toLowerCase();
     var ids = allIds.filter(function (id) {
       if (!q) return true;
-      var t = byId[id];
-      var hay = (t.title + " " + t.artist + " " + t.album).toLowerCase();
-      return hay.indexOf(q) !== -1;
+      return (searchText[id] || "").indexOf(q) !== -1;
     });
     state.searchIds = ids;
     var list = $("#wp-search-results");
-    list.setAttribute("data-context", "search");
-    renderRows(list, ids);
-    var empty = $("#wp-search-empty");
-    if (empty) empty.hidden = ids.length > 0;
-    if (list) list.hidden = ids.length === 0;
+    if (list) {
+      list.setAttribute("data-context", "search");
+      renderRows(list, ids);
+    }
+    scheduleArchiveSearch(raw);
   }
 
   function setActiveNav(view) {
@@ -332,6 +538,7 @@
     $$(".wp-view").forEach(function (v) {
       v.hidden = v.getAttribute("data-view") !== state.view;
     });
+    if (state.view !== "search") cancelArchivePending();
     if (state.view === "playlist") renderPlaylist(state.playlistId);
     if (state.view === "library") renderLibrary();
     if (state.view === "search") renderSearch();

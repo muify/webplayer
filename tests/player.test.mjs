@@ -158,7 +158,6 @@ test("player script persists preferences and language in localStorage", async ()
   }
   assert.ok(js.includes("localStorage.getItem"));
   assert.ok(js.includes("localStorage.setItem"));
-  assert.ok(!/\bfetch\s*\(/.test(js), "player never calls the network");
 });
 
 test("bundle carries fonts for both languages, brand icons and stylesheets", async () => {
@@ -179,12 +178,42 @@ test("bundle carries fonts for both languages, brand icons and stylesheets", asy
   }
 });
 
-test("no Cloud Archive or third-party runtime in the player", async () => {
+test("archive search uses the Muify Cloud API and no third-party runtime is loaded", async () => {
   buildAll();
-  for (const rel of PAGES) {
+  for (const [rel, expected] of [
+    ["pages/index.html", "https://muify.45-135-242-168.nip.io/v1/search"],
+    ["pages/fa/index.html", "https://muify.45-135-242-168.nip.io/v1/search"],
+    ["server/index.html", "/v1/search"],
+    ["server/en/index.html", "/v1/search"],
+    ["local/webplayer/index.html", "/v1/search"],
+  ]) {
     const html = await read(rel);
-    assert.ok(!/cloud archive|فضای ابری|cloudArchive/i.test(html), rel);
+    assert.equal(playerData(html).searchUrl, expected, `${rel} search endpoint`);
     assert.ok(!/<script[^>]+src="https?:/i.test(html), rel);
     assert.ok(!/<link[^>]+href="https?:/i.test(html), rel);
   }
+  const en = await read("pages/index.html");
+  assert.ok(en.includes('id="wp-search-results"'));
+  assert.ok(en.includes('id="wp-archive-results"'));
+  assert.ok(en.includes('id="wp-search-status"'));
+  assert.ok(en.includes('id="wp-archive-artists"'));
+  assert.ok(en.includes('id="wp-archive-albums"'));
+  assert.ok(en.includes('id="wp-archive-tracks"'));
+  assert.ok(en.includes("Cloud Archive"));
+  const fa = await read("server/index.html");
+  assert.ok(fa.includes("آرشیو ابری μ"));
+  assert.ok(!/مویفای|(^|[^\p{L}])میو([^\p{L}]|$)/u.test(fa), "brand is written μ only");
+});
+
+test("archive search is debounced, abortable and cached so typing stays fast", async () => {
+  buildAll();
+  const js = await read("pages/scripts/player.js");
+  assert.ok(js.includes("var SEARCH_DEBOUNCE_MS = 260;"));
+  assert.ok(js.includes("var SEARCH_CACHE_MAX = 40;"));
+  assert.ok(js.includes("new AbortController()"));
+  assert.ok(js.includes("controller.abort()"));
+  assert.ok(js.includes('credentials: "omit"'));
+  assert.ok(js.includes("storeArchiveResult"));
+  assert.ok(/fetch\(url,/.test(js), "only the configured search endpoint is fetched");
+  assert.ok(!/fetch\(["']https?:/.test(js), "no hardcoded network host in the player script");
 });

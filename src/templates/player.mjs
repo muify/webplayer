@@ -44,13 +44,14 @@ function tracksFor(base) {
   return TRACKS.map((t) => ({ ...t, src: asset(base, t.src), cover: asset(base, t.cover) }));
 }
 
-function webPlayerData(lang, base) {
+function webPlayerData(lang, base, searchUrl) {
   const ui = UI[lang];
   return JSON.stringify({
     lang,
     dir: DIR[lang] || "ltr",
     ui,
     likedName: ui.liked,
+    searchUrl: typeof searchUrl === "string" ? searchUrl : "",
     tracks: tracksFor(base),
     playlists: STARTER_PLAYLISTS,
     liked: LIKED_ORDER,
@@ -101,6 +102,7 @@ function renderPlayerApp(lang, opts = {}) {
   const base = normalizeBase(opts.base);
   const homeHref = opts.homeHref || "/";
   const altHref = opts.altHref || homeHref;
+  const searchUrl = typeof opts.searchUrl === "string" ? opts.searchUrl : "";
   const altLang = lang === "fa" ? "en" : "fa";
   const altLabel = u.otherLang;
   const altTitle = u.otherLangTitle;
@@ -185,8 +187,32 @@ function renderPlayerApp(lang, opts = {}) {
 
             <section class="wp-view" data-view="search" aria-label="${u.search}" hidden>
               <p class="wp-view__title">${u.searchHeading}</p>
-              <p class="wp-empty" id="wp-search-empty" hidden>${u.searchEmpty}</p>
-              <ul class="wp-tracks" id="wp-search-results"></ul>
+              <section class="wp-searchsection" aria-labelledby="wp-search-starter-title">
+                <h3 class="wp-searchsection__title" id="wp-search-starter-title">${u.searchStarterHeading}</h3>
+                <ul class="wp-tracks" id="wp-search-results"></ul>
+              </section>
+              <section class="wp-searchsection" aria-labelledby="wp-search-archive-title">
+                <div class="wp-searchsection__head">
+                  <h3 class="wp-searchsection__title" id="wp-search-archive-title">${u.searchArchiveHeading}</h3>
+                  <p class="wp-searchsection__note">${u.searchArchiveNote}</p>
+                </div>
+                <p class="wp-searchstatus" id="wp-search-status" role="status" aria-live="polite"></p>
+                <div class="wp-archive" id="wp-archive-results" hidden>
+                  <div class="wp-archive__group" id="wp-archive-artists-group" hidden>
+                    <h4 class="wp-archlabel">${u.searchArtists}</h4>
+                    <ul class="wp-archgrid" id="wp-archive-artists"></ul>
+                  </div>
+                  <div class="wp-archive__group" id="wp-archive-albums-group" hidden>
+                    <h4 class="wp-archlabel">${u.searchAlbums}</h4>
+                    <ul class="wp-archgrid" id="wp-archive-albums"></ul>
+                  </div>
+                  <div class="wp-archive__group" id="wp-archive-tracks-group" hidden>
+                    <h4 class="wp-archlabel">${u.searchTracks}</h4>
+                    <ul class="wp-tracks wp-archtracks" id="wp-archive-tracks"></ul>
+                  </div>
+                  <p class="wp-searchsection__note wp-searchsection__note--app">${u.searchArchiveAppNote}</p>
+                </div>
+              </section>
             </section>
 
             <section class="wp-view" data-view="library" aria-label="${u.library}" hidden>
@@ -278,7 +304,7 @@ function renderPlayerApp(lang, opts = {}) {
 
       <audio id="wp-audio" preload="none"></audio>
       <p class="visually-hidden" id="wp-status" role="status" aria-live="polite"></p>
-      <script type="application/json" id="wp-data">${webPlayerData(lang, base)}</script>
+      <script type="application/json" id="wp-data">${webPlayerData(lang, base, searchUrl)}</script>
 </div>`;
 }
 
@@ -294,6 +320,7 @@ export function renderPlayerPage(lang, opts = {}) {
   const homeHref = opts.homeHref || "/";
   const otherLang = lang === "fa" ? "en" : "fa";
   const altHref = opts.altHref || playerHref;
+  const searchUrl = opts.searchUrl || "/v1/search";
   const dir = DIR[lang] || "ltr";
   return `<!doctype html>
 <html lang="${lang}" dir="${dir}">
@@ -315,7 +342,7 @@ export function renderPlayerPage(lang, opts = {}) {
 <body class="player-page">
   ${SPRITE}
   <main class="player-root">
-${renderPlayerApp(lang, { base, homeHref, altHref })}
+${renderPlayerApp(lang, { base, homeHref, altHref, searchUrl })}
   </main>
   <script src="${base}/scripts/player.js" defer></script>
 </body>

@@ -16,6 +16,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const out = path.join(root, "out");
 const src = path.join(root, "src");
 const STATIC = ["assets", "styles", "scripts"];
+const ARCHIVE_SEARCH_URL = "https://muify.45-135-242-168.nip.io/v1/search";
 
 function manifest(lang, base, playerHref) {
   const u = UI[lang];
@@ -48,20 +49,20 @@ async function copyStatic(dest) {
 
 /* Root language at dest/index.html, the other language under dest/<lang>/index.html.
  * All asset paths stay on the deployment base so both pages share one copy of the audio. */
-async function writeBundle(dest, { base, playerHref, rootLang, rootHome, altHome }) {
+async function writeBundle(dest, { base, playerHref, rootLang, rootHome, altHome, searchUrl }) {
   const altLang = rootLang === "fa" ? "en" : "fa";
   const altHref = `${playerHref}${altLang}/`;
   await mkdir(dest, { recursive: true });
   await copyStatic(dest);
   await writeFile(
     path.join(dest, "index.html"),
-    renderPlayerPage(rootLang, { base, playerHref, homeHref: rootHome, altHref })
+    renderPlayerPage(rootLang, { base, playerHref, homeHref: rootHome, altHref, searchUrl })
   );
   await writeFile(path.join(dest, "manifest.webmanifest"), manifest(rootLang, base, playerHref));
   await mkdir(path.join(dest, altLang), { recursive: true });
   await writeFile(
     path.join(dest, altLang, "index.html"),
-    renderPlayerPage(altLang, { base, playerHref, homeHref: altHome, altHref: playerHref })
+    renderPlayerPage(altLang, { base, playerHref, homeHref: altHome, altHref: playerHref, searchUrl })
   );
 }
 
@@ -98,6 +99,7 @@ async function build() {
     rootLang: "fa",
     rootHome: "/",
     altHome: "/",
+    searchUrl: "/v1/search",
   });
   await writeBundle(path.join(out, "local", "webplayer"), {
     base: "/webplayer",
@@ -105,6 +107,7 @@ async function build() {
     rootLang: "en",
     rootHome: "/",
     altHome: "/",
+    searchUrl: "/v1/search",
   });
 
   /* GitHub Pages project site: https://muify.github.io/webplayer/ (English root, Persian /webplayer/fa/) */
@@ -115,6 +118,7 @@ async function build() {
     rootLang: "en",
     rootHome: "https://muify.github.io/",
     altHome: "https://muify.github.io/",
+    searchUrl: ARCHIVE_SEARCH_URL,
   });
   await writeFile(path.join(pages, "404.html"), notFound);
   await writeFile(path.join(pages, ".nojekyll"), "");
@@ -127,6 +131,7 @@ async function build() {
     rootLang: "fa",
     rootHome: "/",
     altHome: "/en/",
+    searchUrl: "/v1/search",
   });
 
   console.log("built out/local, out/pages, out/server");

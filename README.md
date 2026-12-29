@@ -14,8 +14,15 @@ the language switch sits at the bottom of the sidebar and the choice is remember
   and <https://muify.github.io/webplayer/fa/>
 
 Only the seven tracks bundled in `src/assets/audio/` can be played; the playlist data is
-embedded in the page (`#wp-data`) and every `src` points at a bundled file. Nothing is
-fetched from third-party hosts, and nothing here touches Cloud Archive.
+embedded in the page (`#wp-data`) and every `src` points at a bundled file. Search combines
+those starter tracks with the Muify Cloud Archive search API (`/v1/search`, public and
+cached). The server build calls it same-origin; the GitHub Pages build calls
+`https://muify.45-135-242-168.nip.io/v1/search` (CORS enabled on the server). Results are
+metadata only (artists, albums, tracks, with a “playable in the app” badge when archive audio
+exists); archive tracks are not streamed in the browser. Archive requests are debounced
+(260 ms), abortable, timed out after 8 s and cached in memory (40 queries) so typing stays
+instant, and all requests carry `credentials: "omit"`. Nothing is fetched from third-party
+hosts.
 
 ## Structure
 
