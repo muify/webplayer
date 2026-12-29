@@ -1,0 +1,275 @@
+/* Player UI strings and the seven bundled starter tracks (from Muify's app). */
+export const UI = {
+  "en": {
+    "region": "Muify web player",
+    "backToSite": "Back to site",
+    "fullscreen": "Full screen",
+    "exitFullscreen": "Exit full screen",
+    "playerTitle": "μ Player | Muify",
+    "playerManifestName": "μ Player",
+    "playerDescription": "Play Muify's seven bundled starter tracks in a full-screen web player.",
+    "viewsLabel": "Player views",
+    "home": "Home",
+    "search": "Search",
+    "library": "Your Library",
+    "playlist": "Playlist",
+    "libraryHeading": "Your Library",
+    "playlistsLabel": "Playlists",
+    "starter": "Starter library",
+    "liked": "Liked Songs",
+    "greetingMorning": "Good morning",
+    "greetingAfternoon": "Good afternoon",
+    "greetingEvening": "Good evening",
+    "greetingSub": "7 tracks in your starter library",
+    "searchPlaceholder": "What do you want to play?",
+    "searchHeading": "Search the starter library",
+    "searchEmpty": "No starter track matches.",
+    "nowPlaying": "Now playing",
+    "nextUp": "Next up",
+    "queueTab": "Queue",
+    "infoTab": "Info",
+    "infoBody": "These seven Creative Commons tracks are bundled with the app. They are the only songs this demo can stream.",
+    "infoSource": "Source on the Internet Archive",
+    "playlistMeta": "{n} tracks",
+    "play": "Play",
+    "pause": "Pause",
+    "prev": "Previous track",
+    "next": "Next track",
+    "shuffle": "Shuffle",
+    "shuffleOn": "Shuffle on",
+    "repeatOff": "Repeat off",
+    "repeatAll": "Repeat all",
+    "repeatOne": "Repeat one",
+    "like": "Like track",
+    "unlike": "Unlike track",
+    "seek": "Seek in track",
+    "volume": "Volume",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "nowToggleShow": "Show Now playing panel",
+    "nowToggleHide": "Hide Now playing panel",
+    "back": "Back",
+    "forward": "Forward",
+    "playTrack": "Play {title} by {artist}",
+    "currentTrack": "Now playing: {title} by {artist}",
+    "playError": "Playback failed. Press play to try again.",
+    "noscript": "The web player needs JavaScript. The app does not: download Muify and play your files offline."
+  },
+  "fa": {
+    "region": "پلیر وب μ",
+    "backToSite": "بازگشت به سایت",
+    "fullscreen": "تمام‌صفحه",
+    "exitFullscreen": "خروج از تمام‌صفحه",
+    "playerTitle": "پلیر μ",
+    "playerManifestName": "پلیر μ",
+    "playerDescription": "هفت آهنگ نمونهٔ همراه اپ μ را در پلیر تمام‌صفحهٔ وب پخش کن.",
+    "viewsLabel": "نماهای پلیر",
+    "home": "خانه",
+    "search": "جست‌وجو",
+    "library": "کتابخانهٔ تو",
+    "playlist": "پلی‌لیست",
+    "libraryHeading": "کتابخانهٔ تو",
+    "playlistsLabel": "پلی‌لیست‌ها",
+    "starter": "کتابخانهٔ نمونه",
+    "liked": "آهنگ‌های محبوب",
+    "greetingMorning": "صبح بخیر",
+    "greetingAfternoon": "عصر بخیر",
+    "greetingEvening": "شب بخیر",
+    "greetingSub": "۷ آهنگ در کتابخانهٔ نمونه‌ات",
+    "searchPlaceholder": "چه آهنگی می‌خواهی پخش کنی؟",
+    "searchHeading": "جست‌وجو در کتابخانهٔ نمونه",
+    "searchEmpty": "هیچ آهنگ نمونه‌ای پیدا نشد.",
+    "nowPlaying": "در حال پخش",
+    "nextUp": "بعدی",
+    "queueTab": "صف",
+    "infoTab": "اطلاعات",
+    "infoBody": "این هفت آهنگ کریتیو کامانز همراه اپ هستند و تنها آهنگ‌هایی‌اند که این دمو می‌تواند پخش کند.",
+    "infoSource": "منبع در اینترنت آرشیو",
+    "playlistMeta": "{n} آهنگ",
+    "play": "پخش",
+    "pause": "توقف",
+    "prev": "آهنگ قبلی",
+    "next": "آهنگ بعدی",
+    "shuffle": "پخش تصادفی",
+    "shuffleOn": "پخش تصادفی روشن",
+    "repeatOff": "تکرار خاموش",
+    "repeatAll": "تکرار همه",
+    "repeatOne": "تکرار یک آهنگ",
+    "like": "پسندیدن آهنگ",
+    "unlike": "برداشتن از پسندیده‌ها",
+    "seek": "جابه‌جایی زمان آهنگ",
+    "volume": "صدا",
+    "mute": "بی‌صدا",
+    "unmute": "باصدا",
+    "nowToggleShow": "نمایش پنل در حال پخش",
+    "nowToggleHide": "بستن پنل در حال پخش",
+    "back": "عقب",
+    "forward": "جلو",
+    "playTrack": "پخش {title} از {artist}",
+    "currentTrack": "در حال پخش: {title} از {artist}",
+    "playError": "پخش ناموفق بود. دوباره پخش را بزن.",
+    "noscript": "پلیر وب به جاوااسکریپت نیاز دارد. خود اپ نه: μ را دانلود کن و فایل‌هایت را آفلاین پخش کن."
+  }
+};
+
+export const TRACKS = [
+  {
+    "id": "sample-kai-engel-seeker",
+    "title": "Seeker",
+    "artist": "Kai Engel",
+    "album": "The Run",
+    "year": "2017",
+    "duration": 276.87,
+    "src": "audio/kai_engel_seeker.mp3",
+    "cover": "covers/the_run.webp",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+    "source": "https://archive.org/details/KaiEngelTheRun"
+  },
+  {
+    "id": "sample-kai-engel-harbor",
+    "title": "Harbor",
+    "artist": "Kai Engel",
+    "album": "The Run",
+    "year": "2017",
+    "duration": 240.04,
+    "src": "audio/kai_engel_harbor.mp3",
+    "cover": "covers/the_run.webp",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+    "source": "https://archive.org/details/KaiEngelTheRun"
+  },
+  {
+    "id": "sample-kai-engel-imminence",
+    "title": "Imminence",
+    "artist": "Kai Engel",
+    "album": "The Run",
+    "year": "2017",
+    "duration": 160.21,
+    "src": "audio/kai_engel_imminence.mp3",
+    "cover": "covers/the_run.webp",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+    "source": "https://archive.org/details/KaiEngelTheRun"
+  },
+  {
+    "id": "sample-kai-engel-scenery",
+    "title": "Scenery",
+    "artist": "Kai Engel",
+    "album": "The Run",
+    "year": "2017",
+    "duration": 168.83,
+    "src": "audio/kai_engel_scenery.mp3",
+    "cover": "covers/the_run.webp",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+    "source": "https://archive.org/details/KaiEngelTheRun"
+  },
+  {
+    "id": "sample-jason-shaw-one-fine-day",
+    "title": "One Fine Day",
+    "artist": "Jason Shaw",
+    "album": "Audionautix: Acoustic",
+    "year": "2011",
+    "duration": 103.34,
+    "src": "audio/jason_shaw_one_fine_day.mp3",
+    "cover": "covers/audionautix_acoustic.webp",
+    "license": "CC BY 3.0 US",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0/us/",
+    "source": "https://archive.org/details/Audionautix_Acoustic-9870"
+  },
+  {
+    "id": "sample-jason-shaw-lazy-day",
+    "title": "Lazy Day",
+    "artist": "Jason Shaw",
+    "album": "Audionautix: Acoustic",
+    "year": "2011",
+    "duration": 133.9,
+    "src": "audio/jason_shaw_lazy_day.mp3",
+    "cover": "covers/audionautix_acoustic.webp",
+    "license": "CC BY 3.0 US",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0/us/",
+    "source": "https://archive.org/details/Audionautix_Acoustic-9870"
+  },
+  {
+    "id": "sample-jason-shaw-mountain-sun",
+    "title": "Mountain Sun",
+    "artist": "Jason Shaw",
+    "album": "Audionautix: Acoustic",
+    "year": "2011",
+    "duration": 153.18,
+    "src": "audio/jason_shaw_mountain_sun.mp3",
+    "cover": "covers/audionautix_acoustic.webp",
+    "license": "CC BY 3.0 US",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0/us/",
+    "source": "https://archive.org/details/Audionautix_Acoustic-9870"
+  }
+];
+
+export const STARTER_PLAYLISTS = [
+  {
+    "id": "liked",
+    "system": true,
+    "name": "Liked Songs",
+    "description": "",
+    "pinned": true,
+    "trackIds": [
+      "sample-kai-engel-harbor",
+      "sample-jason-shaw-lazy-day",
+      "sample-kai-engel-scenery"
+    ]
+  },
+  {
+    "id": "sample-focus-flow",
+    "name": "Open Road",
+    "description": "Calm instrumentals for deep work. Released under Creative Commons.",
+    "pinned": true,
+    "trackIds": [
+      "sample-kai-engel-seeker",
+      "sample-kai-engel-harbor",
+      "sample-kai-engel-imminence",
+      "sample-kai-engel-scenery"
+    ]
+  },
+  {
+    "id": "sample-acoustic-mornings",
+    "name": "Acoustic Daylight",
+    "description": "Warm acoustic guitar for slow starts.",
+    "pinned": true,
+    "trackIds": [
+      "sample-jason-shaw-lazy-day",
+      "sample-jason-shaw-mountain-sun",
+      "sample-jason-shaw-one-fine-day"
+    ]
+  },
+  {
+    "id": "sample-late-night-drive",
+    "name": "Night Drive",
+    "description": "Cinematic post-rock and ambient textures after dark.",
+    "pinned": false,
+    "trackIds": [
+      "sample-kai-engel-harbor",
+      "sample-jason-shaw-mountain-sun",
+      "sample-kai-engel-imminence",
+      "sample-kai-engel-seeker",
+      "sample-jason-shaw-lazy-day"
+    ]
+  },
+  {
+    "id": "sample-sunday-slowdown",
+    "name": "Slow Sunday",
+    "description": "Easy listening for a lazy afternoon.",
+    "pinned": false,
+    "trackIds": [
+      "sample-jason-shaw-one-fine-day",
+      "sample-jason-shaw-lazy-day",
+      "sample-kai-engel-scenery"
+    ]
+  }
+];
+
+export const LIKED_ORDER = [
+  "sample-kai-engel-harbor",
+  "sample-jason-shaw-lazy-day",
+  "sample-kai-engel-scenery"
+];

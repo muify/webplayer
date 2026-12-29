@@ -1,0 +1,8 @@
+node_modules/
+out/
+.DS_Store
+*.log
+.hallmark/review-*.md
+.taste-skill/look/
+.hallmark/shots/
+.hallmark/before/

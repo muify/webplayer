@@ -1,0 +1,16 @@
+{
+  "name": "muify-webplayer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone Muify web player: a Spotify-style static player for the streamable starter tracks.",
+  "license": "MIT",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "serve": "node scripts/serve.mjs",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
