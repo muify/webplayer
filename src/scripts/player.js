@@ -758,6 +758,7 @@
   }
 
   /* ---------- init ---------- */
+  writePref("muify-lang", data.lang);
   var hour = new Date().getHours();
   var greet = hour < 12 ? ui.greetingMorning : hour < 18 ? ui.greetingAfternoon : ui.greetingEvening;
   var greetEl = $("#wp-greet");
