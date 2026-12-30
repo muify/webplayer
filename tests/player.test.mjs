@@ -181,8 +181,8 @@ test("bundle carries fonts for both languages, brand icons and stylesheets", asy
 test("archive search uses the Muify Cloud API and no third-party runtime is loaded", async () => {
   buildAll();
   for (const [rel, expected] of [
-    ["pages/index.html", "https://muify.45-135-242-168.nip.io/v1/search"],
-    ["pages/fa/index.html", "https://muify.45-135-242-168.nip.io/v1/search"],
+    ["pages/index.html", "https://api.muify.ir/v1/search"],
+    ["pages/fa/index.html", "https://api.muify.ir/v1/search"],
     ["server/index.html", "/v1/search"],
     ["server/en/index.html", "/v1/search"],
     ["local/webplayer/index.html", "/v1/search"],

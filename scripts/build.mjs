@@ -16,7 +16,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const out = path.join(root, "out");
 const src = path.join(root, "src");
 const STATIC = ["assets", "styles", "scripts"];
-const ARCHIVE_SEARCH_URL = "https://muify.45-135-242-168.nip.io/v1/search";
+const ARCHIVE_SEARCH_URL = "https://api.muify.ir/v1/search";
 
 function manifest(lang, base, playerHref) {
   const u = UI[lang];
