@@ -1,8 +1,9 @@
 node_modules/
-out/
-.DS_Store
+dist/
+.vite/
+.vitest/
 *.log
-.hallmark/review-*.md
-.taste-skill/look/
-.hallmark/shots/
-.hallmark/before/
+.DS_Store
+.env
+.env.*
+coverage/

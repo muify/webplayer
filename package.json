@@ -1,16 +1,31 @@
 {
   "name": "muify-webplayer",
+  "productName": "Muify",
   "version": "1.0.0",
   "private": true,
-  "type": "module",
-  "description": "Standalone Muify web player: a Spotify-style static player for the streamable starter tracks.",
+  "description": "Client-first, mobile-friendly full web player for Muify, matching the Linux desktop client with Cloud Archive search, streaming, downloads, and Premium subscriptions.",
   "license": "MIT",
+  "type": "module",
   "scripts": {
-    "build": "node scripts/build.mjs",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "node scripts/serve.mjs",
     "serve": "node scripts/serve.mjs",
-    "test": "node --test"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
-  "engines": {
-    "node": ">=20"
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "~5.9.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
   }
 }

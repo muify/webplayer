@@ -1,0 +1,307 @@
+/* --------------------------------------------------------------------------
+   RTL (Persian) overrides. Every rule is scoped to html[dir='rtl'] so the
+   English LTR layout stays pixel-identical.
+   -------------------------------------------------------------------------- */
+
+html[dir='rtl'] .rtl-flip {
+  transform: scaleX(-1);
+}
+
+/* Text alignment: mirror left/right-aligned text (flex/grid rows already mirror). */
+html[dir='rtl'] .text-link,
+html[dir='rtl'] .card__text,
+html[dir='rtl'] .quick-tile__open,
+html[dir='rtl'] .track-row__title,
+html[dir='rtl'] .context-menu__item,
+html[dir='rtl'] .picker-new,
+html[dir='rtl'] .picker-row,
+html[dir='rtl'] .brand,
+html[dir='rtl'] .side-nav__item,
+html[dir='rtl'] .side-item__btn,
+html[dir='rtl'] .side-empty__link,
+html[dir='rtl'] .now-panel__title,
+html[dir='rtl'] .queue-row__text,
+html[dir='rtl'] .queue-row__main,
+html[dir='rtl'] .playbar__title,
+html[dir='rtl'] .first-run__features li,
+html[dir='rtl'] .top-card__title,
+html[dir='rtl'] .browse-tile,
+html[dir='rtl'] .field__hint--left,
+html[dir='rtl'] .artist-stat-bar,
+html[dir='rtl'] .lyrics-line {
+  text-align: right;
+}
+
+html[dir='rtl'] .info-list__row dd,
+html[dir='rtl'] .source-list__meta {
+  text-align: left;
+}
+
+/* Cards, quick tiles, artwork controls */
+html[dir='rtl'] .card__play {
+  right: auto;
+  left: 10px;
+}
+
+html[dir='rtl'] .card__more {
+  right: auto;
+  left: 8px;
+}
+
+html[dir='rtl'] .quick-tile__open {
+  padding-right: 0;
+  padding-left: 14px;
+}
+
+html[dir='rtl'] .quick-tile__art {
+  box-shadow: -6px 0 16px rgba(0, 0, 0, 0.35);
+}
+
+html[dir='rtl'] .quick-tile__title {
+  transition: padding-left 0.18s var(--ease);
+}
+
+html[dir='rtl'] .quick-tile:hover .quick-tile__title,
+html[dir='rtl'] .quick-tile:focus-visible .quick-tile__title,
+html[dir='rtl'] .quick-tile:focus-within .quick-tile__title,
+html[dir='rtl'] .quick-tile--active .quick-tile__title {
+  padding-right: 0;
+  padding-left: 34px;
+}
+
+html[dir='rtl'] .quick-tile__play {
+  right: auto;
+  left: 10px;
+}
+
+html[dir='rtl'] .detail-actions__add {
+  margin-left: 0;
+  margin-right: 4px;
+}
+
+/* Sidebar */
+html[dir='rtl'] .side-item__more {
+  margin-right: 0;
+  margin-left: 6px;
+}
+
+html[dir='rtl'] .side-nav__badge {
+  margin-left: 0;
+  margin-right: auto;
+}
+
+/* Top bar search */
+html[dir='rtl'] .searchbox__icon {
+  left: auto;
+  right: 14px;
+}
+
+html[dir='rtl'] .searchbox__clear {
+  right: auto;
+  left: 8px;
+}
+
+html[dir='rtl'] .searchbox__kbd {
+  right: auto;
+  left: 14px;
+}
+
+/* Modals, pickers and settings */
+html[dir='rtl'] .modal__footer-note {
+  margin-right: 0;
+  margin-left: auto;
+}
+
+html[dir='rtl'] .picker-search__icon {
+  left: auto;
+  right: 12px;
+}
+
+html[dir='rtl'] .picker-search__input {
+  padding: 0 38px 0 12px;
+}
+
+html[dir='rtl'] .settings-summary {
+  margin-left: 0;
+  margin-right: 4px;
+}
+
+html[dir='rtl'] .scan-panel__warnings,
+html[dir='rtl'] .install-steps {
+  padding-left: 0;
+  padding-right: 18px;
+}
+
+html[dir='rtl'] .switch::after {
+  left: auto;
+  right: 3px;
+}
+
+html[dir='rtl'] .switch:checked::after {
+  transform: translateX(-18px);
+}
+
+/* Now Playing / queue */
+html[dir='rtl'] .queue-row--upcoming {
+  padding-left: 0;
+  padding-right: 4px;
+}
+
+html[dir='rtl'] .queue-row__duration {
+  padding-right: 0;
+  padding-left: 2px;
+}
+
+html[dir='rtl'] .queue-row__actions {
+  right: auto;
+  left: 5px;
+  padding: 4px 26px 4px 2px;
+}
+
+html[dir='rtl'] .lyrics-line.is-active {
+  transform: translateX(-2px);
+}
+
+/* Playback bar */
+html[dir='rtl'] .playbar {
+  padding: 0 12px 0 16px;
+}
+
+/* Transport controls keep the universal English order (shuffle, previous, play, next, repeat)
+   and the original arrow directions in every language. */
+html[dir='rtl'] .playbar__controls {
+  direction: ltr;
+}
+
+html[dir='rtl'] .device-popover {
+  right: auto;
+  left: -124px;
+}
+
+/* Screens */
+html[dir='rtl'] .top-card__play {
+  right: auto;
+  left: -8px;
+}
+
+html[dir='rtl'] .top-card__more {
+  right: auto;
+  left: 14px;
+}
+
+html[dir='rtl'] .browse-tile__icon {
+  right: auto;
+  left: -10px;
+}
+
+html[dir='rtl'] .pin-badge {
+  margin-left: 0;
+  margin-right: 8px;
+}
+
+html[dir='rtl'] .track-row__explicit {
+  margin-left: 0;
+  margin-right: 6px;
+}
+
+html[dir='rtl'] .artist-members strong {
+  margin-right: 0;
+  margin-left: 6px;
+}
+
+html[dir='rtl'] .search-filters__clear {
+  margin-left: 0;
+  margin-right: auto;
+}
+
+/* Toasts */
+html[dir='rtl'] .toast {
+  padding: 10px 14px 10px 10px;
+}
+
+/* Progress bars fill from the right in RTL */
+html[dir='rtl'] .progress-bar__fill--indeterminate {
+  left: auto;
+  right: -35%;
+  animation-name: progress-indeterminate-rtl;
+}
+
+@keyframes progress-indeterminate-rtl {
+  0% {
+    right: -35%;
+  }
+  100% {
+    right: 100%;
+  }
+}
+
+/* Range sliders (seek + volume): fill grows from the right */
+html[dir='rtl'] .range::-webkit-slider-runnable-track {
+  background: linear-gradient(
+    to left,
+    #fff 0%,
+    #fff var(--fill),
+    rgba(255, 255, 255, 0.24) var(--fill),
+    rgba(255, 255, 255, 0.24) 100%
+  );
+}
+
+html[dir='rtl'] .range:hover::-webkit-slider-runnable-track {
+  background: linear-gradient(
+    to left,
+    var(--green) 0%,
+    var(--green) var(--fill),
+    rgba(255, 255, 255, 0.24) var(--fill),
+    rgba(255, 255, 255, 0.24) 100%
+  );
+}
+
+@media (max-width: 1120px) {
+  html[dir='rtl'] .app.has-now-playing .now-panel {
+    right: auto;
+    left: 8px;
+    box-shadow: 18px 0 48px rgba(0, 0, 0, 0.62);
+  }
+
+  html[dir='rtl'] .playbar {
+    padding-left: 12px;
+    padding-right: 16px;
+  }
+}
+
+/* Asymmetric four-value spacing / corners */
+html[dir='rtl'] .modal__header {
+  padding: 20px 24px 12px 18px;
+}
+
+html[dir='rtl'] .modal__close {
+  margin: -4px 0 0 -2px;
+}
+
+html[dir='rtl'] .side-library__head {
+  padding: 6px 22px 4px 14px;
+}
+
+html[dir='rtl'] .side-chips {
+  padding: 6px 18px 10px 16px;
+}
+
+html[dir='rtl'] .now-panel__head {
+  padding: 12px 20px 6px 10px;
+}
+
+html[dir='rtl'] .queue-row__actions {
+  border-radius: 8px 0 0 8px;
+}
+
+html[dir='rtl'] .playbar__error {
+  padding: 7px 12px 7px 8px;
+}
+
+html[dir='rtl'] .command-box {
+  padding: 8px 12px 8px 8px;
+}
+
+html[dir='rtl'] .recent-search-chip__main {
+  padding: 6px 12px 6px 10px;
+}
