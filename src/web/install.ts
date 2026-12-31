@@ -16,7 +16,7 @@ import type {
 import type { CatalogAlbum, CatalogArtist, CatalogTrackHit } from '../shared/catalog';
 import type { CloudOfflineDownload, CloudOfflineDownloadResult, CloudRequestResult, CloudStatus, CloudSyncResult } from '../shared/cloud';
 import type { DownloadTask, SmartDownloadResult, SmartDownloadState, StorageSummary } from '../shared/downloads';
-import type { AlbumTracklistResult, ArtistProfile, EnrichmentProgress, EnrichmentState } from '../shared/enrichment';
+import type { AlbumProfile, AlbumTracklistResult, ArtistProfile, EnrichmentProgress, EnrichmentState } from '../shared/enrichment';
 import type { HistoryState } from '../shared/history';
 import type { ImportResult, ImportStatus } from '../shared/spotify-import';
 import type { TelegramStatus } from '../shared/telegram';
@@ -1325,6 +1325,19 @@ export function createWebMuifyApi(options: { baseUrl?: string } = {}): { api: Mu
 
     async materializeCatalogTrack(hit: CatalogTrackHit): Promise<string> {
       const cloudId = hit.track.providerId || '';
+      if (hit.inArchive === false || cloudId.startsWith('ext:')) {
+        void cloudApi.discoverArtists(
+          [
+            {
+              name: hit.track.artists[0] || hit.albumArtist,
+              albumTitle: hit.albumTitle,
+              trackTitle: hit.track.title,
+              externalIds: hit.externalIds
+            }
+          ],
+          accountApi.getCsrfToken()
+        );
+      }
       const existing = cloudId ? findTrack(cloudId) : null;
       const saved = upsertTrack(catalogHitToTrack(hit, existing));
       return saved.id;
@@ -1333,6 +1346,52 @@ export function createWebMuifyApi(options: { baseUrl?: string } = {}): { api: Mu
     async ensureCatalogAlbum(album: CatalogAlbum): Promise<string> {
       const artistId = album.externalIds.muifyCloudArtistId;
       const albumCloudId = album.providerItemId;
+      const localAlbumId = `album:${encodeURIComponent(album.artistName.toLowerCase())}|${encodeURIComponent(album.title.toLowerCase())}`;
+      const isExternal =
+        album.inArchive === false || !artistId || artistId.startsWith('ext:') || !albumCloudId || albumCloudId.startsWith('ext:');
+      if (isExternal) {
+        void cloudApi.discoverArtists(
+          [
+            {
+              name: album.artistName,
+              albumTitle: album.title,
+              externalIds: album.externalIds
+            }
+          ],
+          accountApi.getCsrfToken()
+        );
+        if (!enrichment.albums[localAlbumId]) {
+          const profile: AlbumProfile = {
+            albumId: localAlbumId,
+            mbid: album.mbid ?? null,
+            title: album.title,
+            artistName: album.artistName,
+            albumType: album.albumType ?? 'album',
+            releaseDate: album.releaseDate ?? null,
+            year: album.year ?? null,
+            genres: album.genres ?? [],
+            tags: album.tags ?? [],
+            label: album.label ?? null,
+            description: album.description ?? null,
+            coverUrl: album.coverUrl ?? null,
+            coverId: album.coverUrl ?? null,
+            trackCount: album.trackCount ?? null,
+            externalIds: album.externalIds ?? {},
+            tracklist: [],
+            tracklistUpdatedAt: 0,
+            sources: album.sources ?? [],
+            enrichedAt: Date.now()
+          };
+          enrichment = {
+            ...enrichment,
+            albums: { ...enrichment.albums, [localAlbumId]: profile },
+            updatedAt: Date.now()
+          };
+          enrichmentEvents.emit(enrichment);
+          void kvSet('enrichment', enrichment);
+        }
+        return localAlbumId;
+      }
       if (artistId && albumCloudId) {
         const detail = await cloudApi.fetchArtistDetail(artistId);
         if (detail) {
@@ -1350,12 +1409,57 @@ export function createWebMuifyApi(options: { baseUrl?: string } = {}): { api: Mu
           setLibrary({ ...library, tracks: nextTracks });
         }
       }
-      return `album:${encodeURIComponent(album.artistName.toLowerCase())}|${encodeURIComponent(album.title.toLowerCase())}`;
+      return localAlbumId;
     },
 
     async ensureCatalogArtist(artist: CatalogArtist): Promise<string> {
       const artistCloudId = artist.providerItemId;
       const localArtistId = `artist:${encodeURIComponent(artist.name.toLowerCase())}`;
+      const isExternal = artist.inArchive === false || !artistCloudId || artistCloudId.startsWith('ext:');
+      if (isExternal) {
+        void cloudApi.discoverArtists(
+          [
+            {
+              name: artist.name,
+              externalIds: artist.externalIds
+            }
+          ],
+          accountApi.getCsrfToken()
+        );
+        if (!enrichment.artists[localArtistId]) {
+          const profile: ArtistProfile = {
+            artistId: localArtistId,
+            mbid: artist.mbid ?? null,
+            name: artist.name,
+            sortName: artist.name,
+            disambiguation: artist.disambiguation ?? null,
+            bio: artist.disambiguation ?? null,
+            shortBio: artist.disambiguation ? artist.disambiguation.slice(0, 200) : null,
+            imageUrl: artist.imageUrl ?? null,
+            coverId: artist.imageUrl ?? null,
+            genres: artist.genres ?? [],
+            tags: [],
+            country: null,
+            area: null,
+            formedYear: null,
+            disbandedYear: null,
+            members: [],
+            aliases: [],
+            discography: [],
+            sourceUrls: {},
+            sources: [],
+            enrichedAt: Date.now()
+          };
+          enrichment = {
+            ...enrichment,
+            artists: { ...enrichment.artists, [localArtistId]: profile },
+            updatedAt: Date.now()
+          };
+          enrichmentEvents.emit(enrichment);
+          void kvSet('enrichment', enrichment);
+        }
+        return localArtistId;
+      }
       if (artistCloudId) {
         const detail = await cloudApi.fetchArtistDetail(artistCloudId);
         if (detail) {

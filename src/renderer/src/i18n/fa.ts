@@ -265,6 +265,13 @@ export const fa: Record<TranslationKey, string> = {
   'search.catalogueTrackError': 'آن قطعهٔ کاتالوگ افزوده نشد.',
   'search.catalogueAlbumError': 'آن آلبوم کاتالوگ بارگذاری نشد.',
   'search.catalogueArtistError': 'آن هنرمند کاتالوگ بارگذاری نشد.',
+  'search.searching': 'در حال جستجو…',
+  'search.noMatches': 'نتیجه‌ای برای «{query}» پیدا نشد.',
+  'search.loadError': 'جستجو موقتاً در دسترس نیست. دوباره تلاش کنید.',
+  'search.trackAdded': '«{title}» به کتابخانه افزوده شد.',
+  'search.trackError': 'افزودن این آهنگ انجام نشد.',
+  'search.albumError': 'باز کردن این آلبوم انجام نشد.',
+  'search.artistError': 'باز کردن این هنرمند انجام نشد.',
 
   // -------------------------------------------------------------------------
   // Library

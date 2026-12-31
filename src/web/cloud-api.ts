@@ -173,15 +173,25 @@ export function normalizeCloudSearchResponse(raw: unknown): CatalogSearchResult 
     const id = str(a.id || a._id);
     const name = str(a.name);
     if (!id || !name) continue;
+    const extRaw = asRecord(a.externalIds);
+    const externalIds: Record<string, string> = {};
+    if (extRaw) {
+      for (const [k, v] of Object.entries(extRaw)) {
+        const val = str(v);
+        if (k && val) externalIds[k] = val;
+      }
+    }
     artists.push({
-      providerId: 'muify-cloud',
+      providerId: a.inArchive === false ? 'external' : 'muify-cloud',
       providerItemId: id,
       name,
       imageUrl: normalizeImageUrl(a.imageUrl),
       genres: Array.isArray(a.genres) ? a.genres.map((g) => str(g)).filter(Boolean) : [],
       sourceUrl: null,
       mbid: null,
-      disambiguation: str(a.bio) ? str(a.bio).slice(0, 120) : null
+      disambiguation: str(a.bio) ? str(a.bio).slice(0, 120) : null,
+      inArchive: a.inArchive !== false,
+      ...(Object.keys(externalIds).length > 0 ? { externalIds } : {})
     });
   }
 
@@ -195,8 +205,17 @@ export function normalizeCloudSearchResponse(raw: unknown): CatalogSearchResult 
     if (!id || !title) continue;
     const coverUrl = normalizeImageUrl(al.coverUrl);
     if (coverUrl) coverByAlbumId.set(id, coverUrl);
+    const extRaw = asRecord(al.externalIds);
+    const externalIds: Record<string, string> = {};
+    if (str(al.artistId)) externalIds.muifyCloudArtistId = str(al.artistId);
+    if (extRaw) {
+      for (const [k, v] of Object.entries(extRaw)) {
+        const val = str(v);
+        if (k && val) externalIds[k] = val;
+      }
+    }
     albums.push({
-      providerId: 'muify-cloud',
+      providerId: al.inArchive === false ? 'external' : 'muify-cloud',
       providerItemId: id,
       title,
       artistName: str(al.artistName) || 'Unknown artist',
@@ -211,9 +230,10 @@ export function normalizeCloudSearchResponse(raw: unknown): CatalogSearchResult 
       mbid: null,
       description: null,
       sourceUrl: null,
-      externalIds: str(al.artistId) ? { muifyCloudArtistId: str(al.artistId) } : {},
+      externalIds,
       tracks: [],
-      sources: ['muify-cloud']
+      sources: [al.inArchive === false ? 'external' : 'muify-cloud'],
+      inArchive: al.inArchive !== false
     });
   }
 
@@ -250,6 +270,14 @@ export function normalizeCloudSearchResponse(raw: unknown): CatalogSearchResult 
       updatedAt: num(tr.updatedAt) ?? Date.now()
     });
 
+    const extRaw = asRecord(tr.externalIds);
+    const externalIds: Record<string, string> = {};
+    if (extRaw) {
+      for (const [k, v] of Object.entries(extRaw)) {
+        const val = str(v);
+        if (k && val) externalIds[k] = val;
+      }
+    }
     tracks.push({
       track: {
         title,
@@ -269,8 +297,10 @@ export function normalizeCloudSearchResponse(raw: unknown): CatalogSearchResult 
       year: num(tr.year),
       releaseDate: str(tr.releaseDate) || null,
       albumType: str(tr.albumType) || 'album',
-      providerId: 'muify-cloud',
-      genres: []
+      providerId: tr.inArchive === false ? 'external' : 'muify-cloud',
+      genres: [],
+      inArchive: tr.inArchive !== false,
+      ...(Object.keys(externalIds).length > 0 ? { externalIds } : {})
     });
   }
 
@@ -436,6 +466,31 @@ export class WebCloudApi {
       if (this.activeSearchController === controller) {
         this.activeSearchController = null;
       }
+    }
+  }
+
+  async discoverArtists(
+    artists: Array<{
+      name: string;
+      albumTitle?: string;
+      trackTitle?: string;
+      externalIds?: Record<string, string>;
+    }>,
+    csrfToken?: string | null
+  ): Promise<void> {
+    const cleaned = artists.filter((a) => a.name && a.name.trim());
+    if (cleaned.length === 0) return;
+    try {
+      const headers = this.headers({ 'Content-Type': 'application/json' });
+      if (csrfToken) headers['X-Muify-CSRF'] = csrfToken;
+      await this.fetchImpl(this.endpoint('/v1/search/discover'), {
+        method: 'POST',
+        headers,
+        credentials: 'include',
+        body: JSON.stringify({ artists: cleaned })
+      });
+    } catch {
+      // Best-effort background discovery; ignore 401/404/405/network errors.
     }
   }
 

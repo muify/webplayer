@@ -265,6 +265,13 @@ export const en = {
   'search.catalogueTrackError': 'That catalogue track could not be added.',
   'search.catalogueAlbumError': 'That catalogue album could not be loaded.',
   'search.catalogueArtistError': 'That catalogue artist could not be loaded.',
+  'search.searching': 'Searching…',
+  'search.noMatches': 'No results found for “{query}”.',
+  'search.loadError': 'Search is temporarily unavailable. Try again.',
+  'search.trackAdded': 'Added “{title}” to your library.',
+  'search.trackError': 'That track could not be added.',
+  'search.albumError': 'That album could not be opened.',
+  'search.artistError': 'That artist could not be opened.',
 
   // -------------------------------------------------------------------------
   // Library

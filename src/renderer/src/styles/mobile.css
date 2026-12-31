@@ -435,6 +435,19 @@
     white-space: nowrap;
   }
 
+  .unified-song-row {
+    grid-template-columns: 40px minmax(0, 1fr) 36px;
+    gap: 10px;
+    padding: 4px 6px;
+    min-height: 56px;
+    height: auto;
+  }
+
+  .unified-song-row__index,
+  .unified-song-row__dur {
+    display: none;
+  }
+
   .settings-section,
   .settings-card,
   .source-card {

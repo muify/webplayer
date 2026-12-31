@@ -177,12 +177,46 @@ function tokenize(query: string): string[] {
     .filter((token) => token.length > 0);
 }
 
+/** Fast bounded Damerau-Levenshtein distance; returns maxDist + 1 when exceeded. */
+export function editDistanceWithin(a: string, b: string, maxDist: number): number {
+  const la = a.length;
+  const lb = b.length;
+  if (Math.abs(la - lb) > maxDist) return maxDist + 1;
+  if (a === b) return 0;
+  let prev2 = new Array<number>(lb + 1).fill(0);
+  let prev = new Array<number>(lb + 1).fill(0);
+  let curr = new Array<number>(lb + 1).fill(0);
+  for (let j = 0; j <= lb; j += 1) prev[j] = j;
+  for (let i = 1; i <= la; i += 1) {
+    curr[0] = i;
+    let rowMin = curr[0];
+    const ca = a.charCodeAt(i - 1);
+    for (let j = 1; j <= lb; j += 1) {
+      const cb = b.charCodeAt(j - 1);
+      const cost = ca === cb ? 0 : 1;
+      let val = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+      if (i > 1 && j > 1 && ca === b.charCodeAt(j - 2) && a.charCodeAt(i - 2) === cb) {
+        val = Math.min(val, prev2[j - 2] + 1);
+      }
+      curr[j] = val;
+      if (val < rowMin) rowMin = val;
+    }
+    if (rowMin > maxDist) return maxDist + 1;
+    const swap = prev2;
+    prev2 = prev;
+    prev = curr;
+    curr = swap;
+  }
+  return prev[lb] <= maxDist ? prev[lb] : maxDist + 1;
+}
+
 /** Match every token against at least one field; returns null when not all match. */
 function scoreFields(fieldList: IndexedField[], tokens: string[], normalizedQuery: string): number | null {
   if (tokens.length === 0) return null;
   let total = 0;
   for (const token of tokens) {
     let best = 0;
+    const maxDist = token.length >= 7 ? 2 : token.length >= 4 ? 1 : 0;
     for (const field of fieldList) {
       const text = field.text;
       let tokenScore = 0;
@@ -191,6 +225,17 @@ function scoreFields(fieldList: IndexedField[], tokens: string[], normalizedQuer
       else {
         const idx = text.indexOf(token);
         if (idx >= 0) tokenScore = field.weight * 1.5 + token.length / text.length + Math.max(0, 1 - idx * 0.05);
+        else if (maxDist > 0) {
+          const words = text.split(' ');
+          for (const word of words) {
+            if (word.length < 3) continue;
+            const dist = editDistanceWithin(token, word, maxDist);
+            if (dist <= maxDist) {
+              const fuzzyScore = field.weight * (dist === 1 ? 1.05 : 0.75);
+              if (fuzzyScore > tokenScore) tokenScore = fuzzyScore;
+            }
+          }
+        }
       }
       if (tokenScore > best) best = tokenScore;
     }

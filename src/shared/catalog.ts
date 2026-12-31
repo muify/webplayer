@@ -31,6 +31,7 @@ export interface CatalogAlbum {
   externalIds: Record<string, string>;
   tracks: CatalogTrack[];
   sources: string[];
+  inArchive?: boolean;
 }
 
 export interface CatalogArtist {
@@ -42,6 +43,8 @@ export interface CatalogArtist {
   sourceUrl?: string | null;
   mbid?: string | null;
   disambiguation?: string | null;
+  inArchive?: boolean;
+  externalIds?: Record<string, string>;
 }
 
 export interface CatalogTrackHit {
@@ -55,6 +58,8 @@ export interface CatalogTrackHit {
   albumType?: string | null;
   providerId: string;
   genres?: string[];
+  inArchive?: boolean;
+  externalIds?: Record<string, string>;
 }
 
 export interface CatalogSearchResult {
