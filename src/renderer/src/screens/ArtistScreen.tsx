@@ -90,10 +90,25 @@ export function ArtistScreen({ artistId }: { artistId: string }) {
   const artistAlbums = useMemo(() => {
     if (!artist) return [];
     const ids = new Set(artist.albumIds);
-    return albums
+    const fold = (title: string) =>
+      normalizeText(
+        title
+          .replace(/&amp;/gi, '&')
+          .replace(/\s*[-–—]\s*(single|ep)\s*$/i, '')
+          .replace(/\s*[([][^)\]]*\b(feat\.?|ft\.?|featuring)\b[^)\]]*[)\]]/gi, '')
+          .replace(/[^a-z0-9\u0600-\u06ff]+/gi, ' ')
+      );
+    const candidates = albums
       .filter((album) => ids.has(album.id))
       .slice()
-      .sort((a, b) => (b.year ?? 9999) - (a.year ?? 9999) || compareText(a.title, b.title));
+      .sort((a, b) => (b.trackIds.length - a.trackIds.length) || ((b.year ?? 9999) - (a.year ?? 9999)) || compareText(a.title, b.title));
+    const seen = new Set<string>();
+    return candidates.filter((album) => {
+      const key = fold(album.title) || album.id;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
   }, [artist, albums]);
 
   // Background auto-fill while the Cloud Archive finishes crawling a newly clicked artist.

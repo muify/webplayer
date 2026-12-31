@@ -153,10 +153,14 @@ export function AppShell() {
   });
 
   useEffect(() => {
-    if (!window.muifyWeb) return;
-    window.muifyWeb.openAuthModal = () => setPremiumModal({ open: true, tab: 'account' });
-    window.muifyWeb.openPremiumModal = () => setPremiumModal({ open: true, tab: 'premium' });
+    const onOpenAuth = () => setPremiumModal({ open: true, tab: 'account' });
+    window.addEventListener('muify:open-auth', onOpenAuth);
+    if (window.muifyWeb) {
+      window.muifyWeb.openAuthModal = onOpenAuth;
+      window.muifyWeb.openPremiumModal = () => setPremiumModal({ open: true, tab: 'premium' });
+    }
     return () => {
+      window.removeEventListener('muify:open-auth', onOpenAuth);
       if (!window.muifyWeb) return;
       window.muifyWeb.openAuthModal = undefined;
       window.muifyWeb.openPremiumModal = undefined;

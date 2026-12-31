@@ -770,6 +770,7 @@ export const fa: Record<TranslationKey, string> = {
   'trackList.offlineDownloading': 'در حال دانلود برای آفلاین…',
   'trackList.queuedForDownload': 'در صف دانلود',
   'trackList.streamsFromCloud': 'پخش جریانی از ابر',
+  'trackList.signInToStream': 'برای پخش وارد شوید',
   'trackList.cloudAcquiring': 'در حال دریافت صدا از آرشیو ابری…',
   'trackList.cloudQueued': 'در صف آرشیو ابری',
   'trackList.cloudFailed': 'در آرشیو ابری در دسترس نیست',
@@ -1580,6 +1581,7 @@ export const fa: Record<TranslationKey, string> = {
   'player.activationCloudAcquiring': '«{title}» در آرشیو ابری در حال آماده‌سازی است.',
   'player.activationCloudQueued': '«{title}» از قبل در آرشیو ابری صف شده است.',
   'player.activationUseDownload': 'برای ذخیرهٔ این قطعه روی این رایانه از دانلود استفاده کنید.',
+  'player.signInToStreamHint': 'برای پخش «{title}» از آرشیو ابری وارد حساب خود شوید.',
   'toast.dismiss': 'بستن اعلان',
 
   // -------------------------------------------------------------------------

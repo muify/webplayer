@@ -20,6 +20,36 @@ interface CacheEntry<T> {
   expiresAt: number;
 }
 
+function unescapeHtml(text: string): string {
+  if (!text || !text.includes('&')) return text;
+  return text
+    .replace(/&amp;/gi, '&')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&quot;/gi, '"')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>');
+}
+
+function canonicalAlbumTitleKey(title: string): string {
+  return unescapeHtml(title)
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s*[-–—]\s*(single|ep)\s*$/i, '')
+    .replace(/\s*[([][^)\]]*\b(feat\.?|ft\.?|featuring)\b[^)\]]*[)\]]/gi, '')
+    .replace(/[^a-z0-9\u0600-\u06ff]+/gi, ' ')
+    .trim();
+}
+
+function canonicalTrackTitleKey(title: string): string {
+  return unescapeHtml(title)
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\u0600-\u06ff]+/gi, ' ')
+    .trim();
+}
+
 class MemoryTtlCache<T> {
   private readonly map = new Map<string, CacheEntry<T>>();
 
@@ -171,7 +201,7 @@ export function normalizeCloudSearchResponse(raw: unknown): CatalogSearchResult 
     const a = asRecord(item);
     if (!a) continue;
     const id = str(a.id || a._id);
-    const name = str(a.name);
+    const name = unescapeHtml(str(a.name));
     if (!id || !name) continue;
     const extRaw = asRecord(a.externalIds);
     const externalIds: Record<string, string> = {};
@@ -201,7 +231,7 @@ export function normalizeCloudSearchResponse(raw: unknown): CatalogSearchResult 
     const al = asRecord(item);
     if (!al) continue;
     const id = str(al.id || al._id);
-    const title = str(al.title);
+    const title = unescapeHtml(str(al.title));
     if (!id || !title) continue;
     const coverUrl = normalizeImageUrl(al.coverUrl);
     if (coverUrl) coverByAlbumId.set(id, coverUrl);
@@ -242,7 +272,7 @@ export function normalizeCloudSearchResponse(raw: unknown): CatalogSearchResult 
     const tr = asRecord(item);
     if (!tr) continue;
     const id = str(tr.id || tr._id);
-    const title = str(tr.title);
+    const title = unescapeHtml(str(tr.title));
     if (!id || !title) continue;
     const artistList = Array.isArray(tr.artists) ? tr.artists.map((v) => str(v)).filter(Boolean) : [];
     const primaryArtist = artistList[0] || 'Unknown artist';
@@ -514,24 +544,24 @@ export class WebCloudApi {
     const detail = asRecord(detailRaw) ?? {};
     const artistObj = asRecord(detail.artist) ?? detail;
     const resolvedId = str(artistObj.id || artistObj._id) || cleanId;
-    const name = str(artistObj.name) || nameHint || 'Unknown artist';
+    const name = unescapeHtml(str(artistObj.name)) || unescapeHtml(nameHint) || 'Unknown artist';
     const tracksRaw = resolvedId
       ? await this.fetchJson(`/v1/artists/${encodeURIComponent(resolvedId)}/tracks?limit=250`, { auth: false }).catch(
           () => ({ items: [] })
         )
       : { items: [] };
     const rawAlbums = Array.isArray(detail.albums) ? detail.albums : [];
-    const albums: CatalogAlbum[] = [];
+    const albumsByKey = new Map<string, CatalogAlbum>();
     const coverByAlbumId = new Map<string, string>();
     for (const item of rawAlbums) {
       const al = asRecord(item);
       if (!al) continue;
       const id = str(al.id || al._id);
-      const title = str(al.title);
+      const title = unescapeHtml(str(al.title));
       if (!id || !title) continue;
       const coverUrl = normalizeImageUrl(al.coverUrl);
       if (coverUrl) coverByAlbumId.set(id, coverUrl);
-      albums.push({
+      const mappedAlbum: CatalogAlbum = {
         providerId: 'muify-cloud',
         providerItemId: id,
         title,
@@ -550,19 +580,49 @@ export class WebCloudApi {
         externalIds: { muifyCloudArtistId: resolvedId },
         tracks: [],
         sources: ['muify-cloud']
-      });
+      };
+      const akey = canonicalAlbumTitleKey(title) || id;
+      const existing = albumsByKey.get(akey);
+      if (!existing) {
+        albumsByKey.set(akey, mappedAlbum);
+      } else {
+        const exScore = (existing.trackCount ?? 0) * 10 + (existing.coverUrl ? 2 : 0) + (/\s*[-–—]\s*(single|ep)$/i.test(existing.title) ? 0 : 1);
+        const newScore = (mappedAlbum.trackCount ?? 0) * 10 + (mappedAlbum.coverUrl ? 2 : 0) + (/\s*[-–—]\s*(single|ep)$/i.test(mappedAlbum.title) ? 0 : 1);
+        if (newScore > exScore) {
+          albumsByKey.set(akey, {
+            ...mappedAlbum,
+            coverUrl: mappedAlbum.coverUrl || existing.coverUrl,
+            year: mappedAlbum.year || existing.year
+          });
+        } else if (!existing.coverUrl && mappedAlbum.coverUrl) {
+          existing.coverUrl = mappedAlbum.coverUrl;
+        }
+      }
     }
+    const albums = Array.from(albumsByKey.values());
 
     const tracksContainer = asRecord(tracksRaw) ?? {};
-    const normalizedTracks = normalizeCloudSearchResponse({ tracks: tracksContainer.items ?? [] }).tracks.map((hit) => {
+    const tracksByKey = new Map<string, CatalogTrackHit>();
+    for (const hit of normalizeCloudSearchResponse({ tracks: tracksContainer.items ?? [] }).tracks) {
       const cloudId = hit.track.providerId || '';
       const meta = getCloudTrackMeta(cloudId);
       const coverUrl = hit.albumCoverUrl || (meta?.albumId ? coverByAlbumId.get(meta.albumId) ?? null : null);
       if (meta && coverUrl && !meta.coverUrl) {
         cloudTrackMetaRegistry.set(cloudId, { ...meta, coverUrl });
       }
-      return { ...hit, albumCoverUrl: coverUrl };
-    });
+      const enrichedHit = { ...hit, albumTitle: unescapeHtml(hit.albumTitle), albumCoverUrl: coverUrl };
+      const tkey = `${hit.albumProviderId || canonicalAlbumTitleKey(hit.albumTitle)}|${canonicalTrackTitleKey(hit.track.title)}`;
+      const existing = tracksByKey.get(tkey);
+      if (!existing) {
+        tracksByKey.set(tkey, enrichedHit);
+      } else {
+        const exMeta = getCloudTrackMeta(existing.track.providerId);
+        const exScore = (exMeta?.audioAvailable ? 10 : 0) + (exMeta?.bitrateKbps ?? 0) / 1000 + (existing.track.durationMs > 0 ? 1 : 0);
+        const newScore = (meta?.audioAvailable ? 10 : 0) + (meta?.bitrateKbps ?? 0) / 1000 + (enrichedHit.track.durationMs > 0 ? 1 : 0);
+        if (newScore > exScore) tracksByKey.set(tkey, enrichedHit);
+      }
+    }
+    const normalizedTracks = Array.from(tracksByKey.values());
 
     const payload: CloudArtistDetailPayload = {
       id: resolvedId,

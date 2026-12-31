@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { artistIdFor, resolveTracks } from '../../../shared/library';
+import { artistIdFor, normalizeText, resolveTracks } from '../../../shared/library';
 import { DetailActions } from '../components/DetailActions';
 import { CoverArt } from '../components/CoverArt';
 import { AlbumCard } from '../components/LibraryCards';
@@ -17,6 +17,20 @@ import { useI18n } from '../i18n';
 import { formatLocalLongDuration, formatNumber, songCountLabel } from '../i18n/format';
 
 const STALE_MS = 7 * 24 * 60 * 60 * 1000;
+
+function canonicalAlbumKey(title: string): string {
+  return normalizeText(
+    title
+      .replace(/&amp;/gi, '&')
+      .replace(/\s*[-–—]\s*(single|ep)\s*$/i, '')
+      .replace(/\s*[([][^)\]]*\b(feat\.?|ft\.?|featuring)\b[^)\]]*[)\]]/gi, '')
+      .replace(/[^a-z0-9\u0600-\u06ff]+/gi, ' ')
+  );
+}
+
+function canonicalTrackKey(discNumber: number | null | undefined, title: string): string {
+  return `${discNumber || 1}|${normalizeText(title.replace(/&amp;/gi, '&').replace(/[^a-z0-9\u0600-\u06ff]+/gi, ' '))}`;
+}
 
 export function AlbumScreen({ albumId }: { albumId: string }) {
   const { t, language } = useI18n();
@@ -69,16 +83,47 @@ export function AlbumScreen({ albumId }: { albumId: string }) {
     if (album) document.title = `${album.title} • ${album.artist} • Muify`;
   }, [album]);
 
-  const tracks = useMemo(() => (album ? resolveTracks(album.trackIds, tracksById) : []), [album, tracksById]);
+  const tracks = useMemo(() => {
+    if (!album) return [];
+    const raw = resolveTracks(album.trackIds, tracksById);
+    const byKey = new Map<string, (typeof raw)[number]>();
+    for (const track of raw) {
+      const key = canonicalTrackKey(track.discNumber, track.title);
+      const existing = byKey.get(key);
+      if (!existing) {
+        byKey.set(key, track);
+        continue;
+      }
+      const exScore = (hasLocalFile(existing) ? 100 : 0) + (existing.cloud?.audioAvailable ? 10 : 0) + (existing.durationMs > 0 ? 1 : 0);
+      const newScore = (hasLocalFile(track) ? 100 : 0) + (track.cloud?.audioAvailable ? 10 : 0) + (track.durationMs > 0 ? 1 : 0);
+      if (newScore > exScore) byKey.set(key, track);
+    }
+    return Array.from(byKey.values());
+  }, [album, tracksById, hasLocalFile]);
 
   const allAlbums = albums;
   const moreByArtist = useMemo(() => {
     if (!album) return [];
-    return allAlbums
-      .filter((item) => item.id !== album.id && artistIdFor(item.albumArtist || item.artist) === artistIdFor(album.albumArtist || album.artist))
+    const currentKey = canonicalAlbumKey(album.title);
+    const candidates = allAlbums
+      .filter(
+        (item) =>
+          item.id !== album.id &&
+          artistIdFor(item.albumArtist || item.artist) === artistIdFor(album.albumArtist || album.artist) &&
+          canonicalAlbumKey(item.title) !== currentKey
+      )
       .slice()
-      .sort((a, b) => (b.year ?? 0) - (a.year ?? 0))
-      .slice(0, 6);
+      .sort((a, b) => (b.trackIds.length - a.trackIds.length) || ((b.year ?? 0) - (a.year ?? 0)));
+    const seen = new Set<string>();
+    const deduped: typeof candidates = [];
+    for (const item of candidates) {
+      const key = canonicalAlbumKey(item.title);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      deduped.push(item);
+      if (deduped.length >= 6) break;
+    }
+    return deduped;
   }, [album, allAlbums]);
 
   if (!album) {
@@ -89,7 +134,9 @@ export function AlbumScreen({ albumId }: { albumId: string }) {
 
   const ids = tracks.map((track) => track.id);
   const playableIds = tracks.filter((track) => isTrackPlayable(track)).map((track) => track.id);
-  const missingIds = tracks.filter((track) => !hasLocalFile(track)).map((track) => track.id);
+  const hasSignInStreamable = !cloud.hasToken && tracks.some((track) => !hasLocalFile(track) && track.cloud?.audioAvailable);
+  const missingIds = tracks.filter((track) => !hasLocalFile(track) && !track.cloud?.audioAvailable).map((track) => track.id);
+  const offlineMissingIds = cloud.hasToken ? tracks.filter((track) => !hasLocalFile(track)).map((track) => track.id) : missingIds;
   const recentInput = { type: 'album' as const, id: album.id };
   const recent = state.recentlyPlayed[0] ?? null;
   const active = Boolean(recent && recent.type === 'album' && recent.id === album.id && currentTrack && playableIds.includes(currentTrack.id));
@@ -100,7 +147,13 @@ export function AlbumScreen({ albumId }: { albumId: string }) {
   const genres = profile?.genres && profile.genres.length > 0 ? profile.genres : album.genre ? [album.genre] : [];
 
   const handlePlay = () => {
-    if (playableIds.length === 0) return;
+    if (playableIds.length === 0) {
+      if (hasSignInStreamable) {
+        window.dispatchEvent(new Event('muify:open-auth'));
+        toast(t('player.signInToStreamHint', { title: tracks[0]?.title || album.title }), 'info');
+      }
+      return;
+    }
     if (active) togglePlay();
     else playContext(playableIds, { recent: recentInput });
   };
@@ -204,20 +257,20 @@ export function AlbumScreen({ albumId }: { albumId: string }) {
       <DetailActions
         active={active}
         playing={playing}
-        canPlay={playableIds.length > 0}
+        canPlay={playableIds.length > 0 || hasSignInStreamable}
         onPlay={handlePlay}
         onShuffle={handleShuffle}
         onMore={(button) => albumMenu.openFromButton(button, album)}
         moreLabel={t('common.moreOptionsFor', { name: album.title })}
       >
-        {missingIds.length > 0 ? (
+        {offlineMissingIds.length > 0 ? (
           <button
             type="button"
             className="btn btn--outline detail-actions__add"
-            onClick={() => void downloadMissingTracks(missingIds)}
+            onClick={() => void downloadMissingTracks(offlineMissingIds)}
           >
             <DownloadIcon size={18} />
-            {t('playlist.downloadMissing', { count: missingIds.length })}
+            {t('playlist.downloadMissing', { count: offlineMissingIds.length })}
           </button>
         ) : null}
         <button type="button" className="btn btn--ghost detail-actions__add" onClick={() => void handleRefresh()} disabled={refreshing || completing}>

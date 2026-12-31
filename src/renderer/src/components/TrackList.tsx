@@ -102,6 +102,11 @@ export function TrackList({
   );
 
   const activateTrack = (track: Track) => {
+    if (!hasLocalFile(track) && track.cloud?.audioAvailable && !cloud.hasToken) {
+      window.dispatchEvent(new Event('muify:open-auth'));
+      toast(t('player.signInToStreamHint', { title: track.title }), 'info');
+      return;
+    }
     const task = downloadTaskFor(track.id);
     const smart = smartStateFor(track.id);
     performTrackActivation(
@@ -173,6 +178,9 @@ export function TrackList({
       case 'cloud-failed':
         return { label: t('trackList.cloudFailed'), kind: 'failed' };
       default:
+        if (track.cloud?.audioAvailable && !cloud.hasToken) {
+          return { label: t('trackList.signInToStream'), kind: 'cloud' };
+        }
         if (cloud.enabled && cloud.hasToken) {
           return { label: t('trackList.notInCloud'), kind: 'remote' };
         }
@@ -220,7 +228,10 @@ export function TrackList({
           const status = statusFor(track, rowState);
           const cloudConfigured = Boolean(cloud.enabled && cloud.hasToken);
           const showDownloadButton =
-            !hasLocalFile(track) && rowState !== 'offline-queued' && rowState !== 'offline-downloading';
+            !hasLocalFile(track) &&
+            rowState !== 'offline-queued' &&
+            rowState !== 'offline-downloading' &&
+            !(track.cloud?.audioAvailable && !cloud.hasToken);
           const displayNumber = numberMode === 'track' && track.trackNumber ? track.trackNumber : index + 1;
           const statusTitle = status?.label;
           const handlePlay = () => activateTrack(track);

@@ -769,6 +769,7 @@ export const en = {
   'trackList.offlineDownloading': 'Downloading for offline…',
   'trackList.queuedForDownload': 'Queued for download',
   'trackList.streamsFromCloud': 'Streams from cloud',
+  'trackList.signInToStream': 'Sign in to stream',
   'trackList.cloudAcquiring': 'Getting audio from Cloud archive…',
   'trackList.cloudQueued': 'Queued in Cloud archive',
   'trackList.cloudFailed': 'Unavailable in Cloud archive',
@@ -1577,6 +1578,7 @@ export const en = {
   'player.activationCloudAcquiring': '“{title}” is being acquired in the Cloud archive.',
   'player.activationCloudQueued': '“{title}” is already queued in the Cloud archive.',
   'player.activationUseDownload': 'Use Download to save this track to this computer.',
+  'player.signInToStreamHint': 'Sign in to stream “{title}” from the Cloud Archive.',
   'toast.dismiss': 'Dismiss notification',
 
   // -------------------------------------------------------------------------
