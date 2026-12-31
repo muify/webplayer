@@ -62,7 +62,14 @@ export interface CatalogTrackHit {
   externalIds?: Record<string, string>;
 }
 
+export interface CatalogSearchTopResult {
+  kind: 'artist' | 'album' | 'track';
+  id: string;
+}
+
 export interface CatalogSearchResult {
+  schemaVersion?: number;
+  topResult?: CatalogSearchTopResult | null;
   albums: CatalogAlbum[];
   artists: CatalogArtist[];
   tracks: CatalogTrackHit[];

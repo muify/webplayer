@@ -99,4 +99,29 @@ describe('webapp unified search', () => {
       scoreUnifiedQuery('distant satelites', 'Distant Satellites')
     );
   });
+
+  it('preserves provider ordering and honors topResult when schemaVersion >= 2', () => {
+    const view = buildUnifiedSearchView({
+      query: 'test',
+      local: { query: 'test', top: null, songs: [], artists: [], albums: [], playlists: [] },
+      catalog: {
+        schemaVersion: 2,
+        topResult: { kind: 'album', id: 'al-2' },
+        artists: [
+          { providerId: 'muify-cloud', providerItemId: 'ar-b', name: 'Beta', genres: [] },
+          { providerId: 'muify-cloud', providerItemId: 'ar-a', name: 'Test', genres: [] }
+        ],
+        albums: [
+          { providerId: 'muify-cloud', providerItemId: 'al-2', title: 'Record Two', artistName: 'Test', genres: [], tags: [], externalIds: {}, tracks: [], sources: [] },
+          { providerId: 'muify-cloud', providerItemId: 'al-1', title: 'Test Album', artistName: 'Test', genres: [], tags: [], externalIds: {}, tracks: [], sources: [] }
+        ],
+        tracks: []
+      },
+      archive: []
+    });
+    expect(view.artists.map((a) => (a.origin === 'catalog' ? a.artist.name : a.artist.name))).toEqual(['Beta', 'Test']);
+    expect(view.albums.map((a) => (a.origin === 'catalog' ? a.album.title : ''))).toEqual(['Record Two', 'Test Album']);
+    expect(view.top?.kind).toBe('album');
+    expect(view.top?.kind === 'album' && view.top.item.origin === 'catalog' ? view.top.item.album.providerItemId : null).toBe('al-2');
+  });
 });

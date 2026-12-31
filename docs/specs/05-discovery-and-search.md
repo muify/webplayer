@@ -85,3 +85,11 @@
   All; more when filter selected) with stable ordering.
 - **SEARCH-14** Use shared normalisation helpers (`normalizeSearchText`, token matching)
   across clients to keep ranking predictable.
+- **SEARCH-15** **Provider-Driven Search v2**: `GET /v1/search` returns `schemaVersion: 2`
+  and an authoritative `topResult` (`{ kind, id }`). Clients treat the provider as the
+  primary remote search source (falling back to direct open-catalog / Internet Archive
+  search only when the provider is unreachable), preserve provider ordering for remote
+  items when `schemaVersion >= 2`, honor `topResult` when present, and route remote
+  artist/album clicks through `GET /v1/artists/{id}?name=<name>` first so ranking,
+  deduplication, artwork backfill, preview hydration, and priority queueing can evolve
+  purely server-side without client releases.

@@ -334,7 +334,21 @@ export function normalizeCloudSearchResponse(raw: unknown): CatalogSearchResult 
     });
   }
 
-  return { artists, albums, tracks };
+  const topRaw = asRecord(obj.topResult);
+  const topKind = topRaw ? str(topRaw.kind) : '';
+  const topId = topRaw ? str(topRaw.id) : '';
+  const topResult =
+    (topKind === 'artist' || topKind === 'album' || topKind === 'track') && topId
+      ? { kind: topKind as 'artist' | 'album' | 'track', id: topId }
+      : null;
+  const schemaVersion = num(obj.schemaVersion) ?? undefined;
+  return {
+    ...(schemaVersion !== undefined ? { schemaVersion } : {}),
+    ...(topResult ? { topResult } : {}),
+    artists,
+    albums,
+    tracks
+  };
 }
 
 export function catalogHitToTrack(hit: CatalogTrackHit, existing?: Track | null): Track {

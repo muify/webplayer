@@ -179,41 +179,51 @@ export function SearchScreen() {
     setRemote((current) => ({
       ...current,
       catalogLoading: true,
-      archiveLoading: true,
+      archiveLoading: false,
       catalogError: null,
       archiveError: null
     }));
     const timer = window.setTimeout(() => {
+      // Provider-first: GET /v1/search already merges Cloud Archive + Deezer + iTunes + Internet Archive.
+      // Fall back to direct Internet Archive search only when the provider fails (offline/unreachable).
       void window.muify
         .searchCatalog(q)
         .then((value) => {
           if (seq !== remoteSeq.current) return;
-          setRemote((current) => ({ ...current, catalogLoading: false, catalog: value, catalogError: null }));
+          setRemote({
+            catalogLoading: false,
+            archiveLoading: false,
+            catalog: value,
+            archive: [],
+            catalogError: null,
+            archiveError: null
+          });
         })
         .catch((reason) => {
           if (seq !== remoteSeq.current) return;
+          const catalogError = localizeBackendMessage(t, language, cleanErrorMessage(reason, t('search.loadError')));
           setRemote((current) => ({
             ...current,
             catalogLoading: false,
+            archiveLoading: true,
             catalog: null,
-            catalogError: localizeBackendMessage(t, language, cleanErrorMessage(reason, t('search.loadError')))
+            catalogError
           }));
-        });
-
-      void window.muify
-        .searchArchive(q, { rows: 6, page: 1 })
-        .then((value) => {
-          if (seq !== remoteSeq.current) return;
-          setRemote((current) => ({ ...current, archiveLoading: false, archive: value, archiveError: null }));
-        })
-        .catch((reason) => {
-          if (seq !== remoteSeq.current) return;
-          setRemote((current) => ({
-            ...current,
-            archiveLoading: false,
-            archive: [],
-            archiveError: localizeBackendMessage(t, language, cleanErrorMessage(reason, t('search.loadError')))
-          }));
+          void window.muify
+            .searchArchive(q, { rows: 6, page: 1 })
+            .then((value) => {
+              if (seq !== remoteSeq.current) return;
+              setRemote((current) => ({ ...current, archiveLoading: false, archive: value, archiveError: null }));
+            })
+            .catch((archiveErr) => {
+              if (seq !== remoteSeq.current) return;
+              setRemote((current) => ({
+                ...current,
+                archiveLoading: false,
+                archive: [],
+                archiveError: localizeBackendMessage(t, language, cleanErrorMessage(archiveErr, t('search.loadError')))
+              }));
+            });
         });
     }, 180);
     return () => {

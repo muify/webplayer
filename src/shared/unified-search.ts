@@ -231,26 +231,187 @@ export function buildUnifiedSearchView(input: UnifiedSearchInput): UnifiedSearch
     });
   }
 
-  const songs = Array.from(songsMap.values()).sort(
-    (a, b) =>
-      b.score - a.score ||
-      (b.origin === 'local' ? 1 : 0) - (a.origin === 'local' ? 1 : 0) ||
-      (b.coverUrl ? 1 : 0) - (a.coverUrl ? 1 : 0)
-  );
-  const artists = Array.from(artistsMap.values()).sort(
-    (a, b) =>
-      b.score - a.score ||
-      (b.origin === 'local' ? 1 : 0) - (a.origin === 'local' ? 1 : 0) ||
-      (b.imageUrl ? 1 : 0) - (a.imageUrl ? 1 : 0)
-  );
-  const albums = Array.from(albumsMap.values()).sort(
-    (a, b) =>
-      b.score - a.score ||
-      (b.origin === 'local' ? 1 : 0) - (a.origin === 'local' ? 1 : 0) ||
-      (b.origin === 'catalog' ? 1 : 0) - (a.origin === 'catalog' ? 1 : 0) ||
-      (b.coverUrl ? 1 : 0) - (a.coverUrl ? 1 : 0)
-  );
+  const v2 = Boolean(input.catalog?.schemaVersion && input.catalog.schemaVersion >= 2);
+  const orderedArtists: UnifiedArtistItem[] = [];
+  const orderedAlbums: UnifiedAlbumItem[] = [];
+  const orderedSongs: UnifiedTrackItem[] = [];
+
+  if (v2) {
+    const localArtistByKey = new Map<string, UnifiedArtistItem>();
+    for (const artist of input.local.artists) {
+      localArtistByKey.set(artistKey(artist.name), {
+        origin: 'local',
+        key: `local-ar-${artist.id}`,
+        score: scoreUnifiedQuery(query, artist.name, artist.genre ?? ''),
+        artist,
+        imageUrl: null
+      });
+    }
+    const usedArtistKeys = new Set<string>();
+    for (const artist of input.catalog?.artists ?? []) {
+      const k = artistKey(artist.name);
+      if (k && usedArtistKeys.has(k)) continue;
+      if (k) usedArtistKeys.add(k);
+      const local = k ? localArtistByKey.get(k) : undefined;
+      if (local) {
+        orderedArtists.push({ ...local, imageUrl: local.imageUrl ?? artist.imageUrl ?? null });
+        artistsMap.set(k, orderedArtists[orderedArtists.length - 1]);
+      } else {
+        const item: UnifiedArtistItem = {
+          origin: 'catalog',
+          key: `cat-ar-${artist.providerId}-${artist.providerItemId ?? artist.name}`,
+          score: scoreUnifiedQuery(query, artist.name, artist.genres.join(' ')),
+          artist,
+          imageUrl: artist.imageUrl ?? null
+        };
+        orderedArtists.push(item);
+        if (k) artistsMap.set(k, item);
+      }
+    }
+    for (const [k, local] of localArtistByKey.entries()) {
+      if (!usedArtistKeys.has(k)) orderedArtists.push(local);
+    }
+
+    const localAlbumByKey = new Map<string, UnifiedAlbumItem>();
+    for (const album of input.local.albums) {
+      localAlbumByKey.set(albumKey(album.title, album.artist), {
+        origin: 'local',
+        key: `local-al-${album.id}`,
+        score: scoreUnifiedQuery(query, album.title, album.artist),
+        album,
+        coverUrl: null,
+        year: album.year ?? null
+      });
+    }
+    const usedAlbumKeys = new Set<string>();
+    for (const album of input.catalog?.albums ?? []) {
+      const k = albumKey(album.title, album.artistName);
+      if (k && usedAlbumKeys.has(k)) continue;
+      if (k) usedAlbumKeys.add(k);
+      const local = k ? localAlbumByKey.get(k) : undefined;
+      if (local) {
+        const merged: UnifiedAlbumItem = { ...local, coverUrl: local.coverUrl ?? album.coverUrl ?? null, year: local.year ?? album.year ?? null };
+        orderedAlbums.push(merged);
+        albumsMap.set(k, merged);
+      } else {
+        const item: UnifiedAlbumItem = {
+          origin: 'catalog',
+          key: `cat-al-${album.providerId}-${album.providerItemId ?? album.title}`,
+          score: scoreUnifiedQuery(query, album.title, album.artistName),
+          album,
+          coverUrl: album.coverUrl ?? null,
+          year: album.year ?? null
+        };
+        orderedAlbums.push(item);
+        if (k) albumsMap.set(k, item);
+      }
+    }
+    for (const item of input.archive) {
+      const creator = item.creator || 'Unknown Artist';
+      const k = albumKey(item.title, creator);
+      if (k && usedAlbumKeys.has(k)) continue;
+      if (k) usedAlbumKeys.add(k);
+      orderedAlbums.push({
+        origin: 'archive',
+        key: `ia-al-${item.identifier}`,
+        score: scoreUnifiedQuery(query, item.title, creator),
+        item,
+        coverUrl: item.coverUrl,
+        year: item.year
+      });
+    }
+    for (const [k, local] of localAlbumByKey.entries()) {
+      if (!usedAlbumKeys.has(k)) orderedAlbums.push(local);
+    }
+
+    const localSongByKey = new Map<string, UnifiedTrackItem>();
+    for (const track of input.local.songs) {
+      const primaryArtist = track.artist || track.albumArtist || '';
+      const coverUrl = track.coverUrl ?? albumCovers.get(trackKey(track.album, primaryArtist)) ?? null;
+      localSongByKey.set(trackKey(track.title, primaryArtist), {
+        origin: 'local',
+        key: `local-tr-${track.id}`,
+        score: scoreUnifiedQuery(query, track.title, `${track.artist} ${track.album}`),
+        track,
+        coverUrl
+      });
+    }
+    const usedSongKeys = new Set<string>();
+    for (const hit of input.catalog?.tracks ?? []) {
+      const primaryArtist = hit.track.artists[0] ?? hit.albumArtist ?? '';
+      const k = trackKey(hit.track.title, primaryArtist);
+      if (k && usedSongKeys.has(k)) continue;
+      if (k) usedSongKeys.add(k);
+      const local = k ? localSongByKey.get(k) : undefined;
+      if (local) {
+        const merged: UnifiedTrackItem = { ...local, coverUrl: local.coverUrl ?? hit.albumCoverUrl ?? null };
+        orderedSongs.push(merged);
+        songsMap.set(k, merged);
+      } else {
+        const coverUrl = hit.albumCoverUrl ?? (hit.albumTitle ? albumCovers.get(trackKey(hit.albumTitle, primaryArtist)) ?? null : null);
+        const item: UnifiedTrackItem = {
+          origin: 'catalog',
+          key: `cat-tr-${hit.providerId}-${hit.track.providerId ?? hit.track.title}`,
+          score: scoreUnifiedQuery(query, hit.track.title, `${primaryArtist} ${hit.albumTitle}`),
+          hit,
+          coverUrl
+        };
+        orderedSongs.push(item);
+        if (k) songsMap.set(k, item);
+      }
+    }
+    for (const [k, local] of localSongByKey.entries()) {
+      if (!usedSongKeys.has(k)) orderedSongs.push(local);
+    }
+  }
+
+  const songs = v2
+    ? orderedSongs
+    : Array.from(songsMap.values()).sort(
+        (a, b) =>
+          b.score - a.score ||
+          (b.origin === 'local' ? 1 : 0) - (a.origin === 'local' ? 1 : 0) ||
+          (b.coverUrl ? 1 : 0) - (a.coverUrl ? 1 : 0)
+      );
+  const artists = v2
+    ? orderedArtists
+    : Array.from(artistsMap.values()).sort(
+        (a, b) =>
+          b.score - a.score ||
+          (b.origin === 'local' ? 1 : 0) - (a.origin === 'local' ? 1 : 0) ||
+          (b.imageUrl ? 1 : 0) - (a.imageUrl ? 1 : 0)
+      );
+  const albums = v2
+    ? orderedAlbums
+    : Array.from(albumsMap.values()).sort(
+        (a, b) =>
+          b.score - a.score ||
+          (b.origin === 'local' ? 1 : 0) - (a.origin === 'local' ? 1 : 0) ||
+          (b.origin === 'catalog' ? 1 : 0) - (a.origin === 'catalog' ? 1 : 0) ||
+          (b.coverUrl ? 1 : 0) - (a.coverUrl ? 1 : 0)
+      );
   const playlists = input.local.playlists;
+
+  if (v2 && input.catalog?.topResult) {
+    const { kind, id } = input.catalog.topResult;
+    let providerTop: UnifiedTopResult | null = null;
+    if (kind === 'artist') {
+      const cat = input.catalog.artists.find((a) => a.providerItemId === id);
+      const item = cat ? artistsMap.get(artistKey(cat.name)) : artists.find((a) => a.origin === 'catalog' && a.artist.providerItemId === id);
+      if (item) providerTop = { kind: 'artist', item };
+    } else if (kind === 'album') {
+      const cat = input.catalog.albums.find((a) => a.providerItemId === id);
+      const item = cat ? albumsMap.get(albumKey(cat.title, cat.artistName)) : albums.find((a) => a.origin === 'catalog' && a.album.providerItemId === id);
+      if (item) providerTop = { kind: 'album', item };
+    } else if (kind === 'track') {
+      const cat = input.catalog.tracks.find((t) => t.track.providerId === id);
+      const item = cat ? songsMap.get(trackKey(cat.track.title, cat.track.artists[0] ?? cat.albumArtist ?? '')) : songs.find((t) => t.origin === 'catalog' && t.hit.track.providerId === id);
+      if (item) providerTop = { kind: 'track', item };
+    }
+    if (providerTop) {
+      return { query, top: providerTop, songs, artists, albums, playlists };
+    }
+  }
 
   const topCandidates: Array<{ top: UnifiedTopResult; rank: number; tie: number }> = [];
   if (songs[0]) {
