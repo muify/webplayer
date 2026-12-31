@@ -136,6 +136,7 @@ export function AppShell() {
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const [nowOpen, setNowOpen] = useState<boolean>(() => {
+    if (window.innerWidth <= 820) return false;
     try {
       const saved = window.localStorage.getItem(NOW_PLAYING_STORAGE_KEY);
       if (saved === '1') return true;

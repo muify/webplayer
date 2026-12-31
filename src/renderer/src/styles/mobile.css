@@ -49,13 +49,24 @@
   .now-panel {
     position: fixed;
     inset: 0;
+    inset-inline: 0;
+    left: 0;
+    right: 0;
+    margin: 0;
     z-index: 80;
-    width: 100%;
-    max-width: 100%;
+    width: 100vw;
+    max-width: 100vw;
     height: 100dvh;
     border-radius: 0;
     background: var(--panel, #121212);
     padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  /* Prevent TopBar search focus ring from bleeding over adjacent Sign in button */
+  .searchbox:focus-within {
+    outline: 2px solid rgba(255, 255, 255, 0.45);
+    outline-offset: -2px;
+    box-shadow: none;
   }
 
   /* TopBar */
@@ -265,11 +276,14 @@
     font-size: clamp(22px, 6vw, 28px);
   }
 
-  /* Stack hero headers vertically on phones */
+  /* Stack hero headers vertically on phones (including Linux .detail-hero) */
+  .detail-hero,
+  .detail-hero--artist,
   .hero,
   .artist-hero,
   .album-hero,
   .playlist-hero {
+    display: flex;
     flex-direction: column;
     align-items: center;
     text-align: center;
@@ -277,32 +291,78 @@
     gap: 14px;
   }
 
+  .detail-hero__art,
+  .detail-hero__art--round,
   .hero__art,
   .artist-hero__art,
   .album-hero__art,
   .playlist-hero__art,
   .hero .cover-art {
-    width: 164px;
-    height: 164px;
+    width: 156px;
+    height: 156px;
+    flex: none;
   }
 
+  .detail-hero__info {
+    align-items: center;
+    text-align: center;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .detail-hero__title,
   .hero__title,
   .artist-hero__name {
     font-size: clamp(24px, 7vw, 34px);
     line-height: 1.15;
+    text-align: center;
   }
 
+  .detail-hero__meta,
+  .detail-hero__desc,
+  .artist-genres,
+  .artist-bio,
+  .artist-members,
   .hero__meta,
   .hero__actions,
   .detail-actions {
     justify-content: center;
+    text-align: center;
     flex-wrap: wrap;
+  }
+
+  /* Stack search Top Result + Songs vertically on mobile */
+  .search-results__top {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 18px;
+  }
+
+  .browse-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px;
+  }
+
+  .browse-card__title,
+  .browse-tile__title {
+    word-break: normal;
+    overflow-wrap: break-word;
+    font-size: 14px;
   }
 
   /* 2-column card & quick-access grids */
   .quick-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
+  }
+
+  .quick-card__title {
+    font-size: 13px;
+    padding-inline-end: 34px;
+  }
+
+  .quick-card__play {
+    width: 32px;
+    height: 32px;
   }
 
   .card-grid,
@@ -317,18 +377,24 @@
     gap: 8px;
   }
 
-  /* Tracklist: keep thumbnail + title/artist + actions cleanly */
+  /* Tracklist: keep thumbnail + title/artist + actions cleanly with zero overlap */
   .track-list__head {
     display: none;
   }
 
   .track-row {
+    display: grid !important;
     grid-template-columns: minmax(0, 1fr) auto !important;
-    min-height: 56px;
+    min-height: 58px;
     padding: 6px 8px;
-    gap: 10px;
+    gap: 8px;
+    align-items: center;
   }
 
+  .track-list__cell--index,
+  .track-list__cell--album,
+  .track-list__cell--date,
+  .track-list__cell--duration,
   .track-row__index,
   .track-row__album,
   .track-row__added,
@@ -337,12 +403,33 @@
     display: none !important;
   }
 
+  .track-row__title-cell,
+  .track-row__text,
   .track-row__main {
     min-width: 0;
+    overflow: hidden;
   }
 
   .track-row__title,
   .track-row__artist {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+
+  .track-row__actions {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+    opacity: 1 !important;
+    visibility: visible !important;
+    position: static !important;
+  }
+
+  .track-row__status-text {
+    max-width: 120px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
