@@ -25,19 +25,36 @@
   var allIds = tracks.map(function (t) { return t.id; });
   var playlistById = {};
   data.playlists.forEach(function (p) { playlistById[p.id] = p; });
+  function normalizeSearchKey(value) {
+    return String(value || "")
+      .replace(/[\u064a\u0649\u0626]/g, "\u06cc")
+      .replace(/\u0643/g, "\u06a9")
+      .replace(/\u0629/g, "\u0647")
+      .replace(/[\u0622\u0623\u0625]/g, "\u0627")
+      .replace(/\u0624/g, "\u0648")
+      .replace(/\u200c/g, " ")
+      .replace(/[\u0640\u200d\u200e\u200f]/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase();
+  }
+
   var searchText = {};
   tracks.forEach(function (t) {
-    searchText[t.id] = (t.title + " " + t.artist + " " + t.album).toLowerCase();
+    searchText[t.id] = normalizeSearchKey(t.title + " " + t.artist + " " + t.album);
   });
 
   var searchUrl = typeof data.searchUrl === "string" ? data.searchUrl : "";
   var SEARCH_LIMIT = 6;
   var SEARCH_MIN_CHARS = 2;
+  var SEARCH_MAX_CHARS = 80;
   var SEARCH_DEBOUNCE_MS = 260;
-  var SEARCH_TIMEOUT_MS = 8000;
+  var SEARCH_TIMEOUT_MS = 12000;
+  var SEARCH_RETRY_DELAY_MS = 450;
   var SEARCH_CACHE_MAX = 40;
   var searchState = {
     timer: 0,
+    retryTimer: 0,
     controller: null,
     pendingKey: "",
     cache: Object.create(null),
@@ -332,30 +349,53 @@
   function archiveResult(raw) {
     var out = { artists: [], albums: [], tracks: [] };
     if (!raw || typeof raw !== "object") return out;
-    var str = function (v) { return typeof v === "string" ? v.trim() : ""; };
+    var str = function (v) { return typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim() : ""; };
     var count = function (v) { var n = Number(v); return isFinite(n) && n > 0 ? Math.floor(n) : 0; };
     if (Array.isArray(raw.artists)) {
-      out.artists = raw.artists.filter(function (item) { return item && typeof item === "object"; }).slice(0, SEARCH_LIMIT).map(function (item) {
-        return { name: str(item.name), albums: count(item.albumCount), tracks: count(item.trackCount) };
-      }).filter(function (item) { return item.name; });
+      var seenArtists = Object.create(null);
+      raw.artists.forEach(function (item) {
+        if (!item || typeof item !== "object" || out.artists.length >= SEARCH_LIMIT) return;
+        var name = str(item.name);
+        if (!name) return;
+        var key = normalizeSearchKey(name);
+        if (seenArtists[key]) return;
+        seenArtists[key] = true;
+        out.artists.push({ name: name, albums: count(item.albumCount), tracks: count(item.trackCount) });
+      });
     }
     if (Array.isArray(raw.albums)) {
-      out.albums = raw.albums.filter(function (item) { return item && typeof item === "object"; }).slice(0, SEARCH_LIMIT).map(function (item) {
-        return { title: str(item.title), artist: str(item.artistName), year: count(item.year) };
-      }).filter(function (item) { return item.title; });
+      var seenAlbums = Object.create(null);
+      raw.albums.forEach(function (item) {
+        if (!item || typeof item !== "object" || out.albums.length >= SEARCH_LIMIT) return;
+        var title = str(item.title);
+        if (!title) return;
+        var artist = str(item.artistName);
+        var key = normalizeSearchKey(title + "|" + artist);
+        if (seenAlbums[key]) return;
+        seenAlbums[key] = true;
+        out.albums.push({ title: title, artist: artist, year: count(item.year) });
+      });
     }
     if (Array.isArray(raw.tracks)) {
-      out.tracks = raw.tracks.filter(function (item) { return item && typeof item === "object"; }).slice(0, SEARCH_LIMIT).map(function (item) {
+      var seenTracks = Object.create(null);
+      raw.tracks.forEach(function (item) {
+        if (!item || typeof item !== "object" || out.tracks.length >= SEARCH_LIMIT) return;
+        var title = str(item.title);
+        if (!title) return;
         var artists = Array.isArray(item.artists) ? item.artists.map(str).filter(Boolean) : [];
+        var album = str(item.albumTitle);
         var audio = item.audio && typeof item.audio === "object" ? item.audio : {};
-        return {
-          title: str(item.title),
+        var key = normalizeSearchKey(title + "|" + artists.join(",") + "|" + album);
+        if (seenTracks[key]) return;
+        seenTracks[key] = true;
+        out.tracks.push({
+          title: title,
           artists: artists,
-          album: str(item.albumTitle),
+          album: album,
           duration: count(item.durationMs) / 1000,
           playable: audio.available === true || audio.status === "available",
-        };
-      }).filter(function (item) { return item.title; });
+        });
+      });
     }
     return out;
   }
@@ -423,6 +463,10 @@
       window.clearTimeout(searchState.timer);
       searchState.timer = 0;
     }
+    if (searchState.retryTimer) {
+      window.clearTimeout(searchState.retryTimer);
+      searchState.retryTimer = 0;
+    }
     if (searchState.controller) {
       try { searchState.controller.abort(); } catch (err) { /* ignore */ }
       searchState.controller = null;
@@ -430,11 +474,12 @@
     searchState.pendingKey = "";
   }
 
-  function requestArchive(key, query) {
+  function requestArchive(key, query, attempt) {
     if (!searchUrl) {
       setSearchStatus(ui.searchArchiveError);
       return;
     }
+    var tries = typeof attempt === "number" ? attempt : 0;
     searchState.pendingKey = key;
     var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
     searchState.controller = controller;
@@ -456,7 +501,11 @@
           failure.status = response.status;
           throw failure;
         }
-        return response.json();
+        return response.json().catch(function () {
+          var bad = new Error("invalid json");
+          bad.status = response.status;
+          throw bad;
+        });
       })
       .then(function (json) {
         window.clearTimeout(timeout);
@@ -472,13 +521,23 @@
         if (error && error.name === "AbortError" && !timedOut) return;
         if (searchState.pendingKey !== key) return;
         searchState.controller = null;
+        var status = error && typeof error.status === "number" ? error.status : 0;
+        var retryable = tries < 1 && (status === 0 || status >= 500 || timedOut);
+        if (retryable) {
+          searchState.retryTimer = window.setTimeout(function () {
+            searchState.retryTimer = 0;
+            if (searchState.pendingKey !== key) return;
+            requestArchive(key, query, tries + 1);
+          }, SEARCH_RETRY_DELAY_MS);
+          return;
+        }
         searchState.pendingKey = "";
-        setSearchStatus(error && error.status === 429 ? ui.searchArchiveBusy : ui.searchArchiveError);
+        setSearchStatus(status === 429 ? ui.searchArchiveBusy : ui.searchArchiveError);
       });
   }
 
   function scheduleArchiveSearch(raw) {
-    var query = String(raw || "").trim();
+    var query = String(raw || "").replace(/\s+/g, " ").trim().slice(0, SEARCH_MAX_CHARS);
     cancelArchivePending();
     var results = $("#wp-archive-results");
     if (!query) {
@@ -490,7 +549,7 @@
       setSearchStatus(ui.searchArchiveHint);
       return;
     }
-    var key = query.toLowerCase();
+    var key = normalizeSearchKey(query);
     if (Object.prototype.hasOwnProperty.call(searchState.cache, key)) {
       setSearchStatus("");
       renderArchiveResult(searchState.cache[key]);
@@ -499,13 +558,13 @@
     setSearchStatus(ui.searchArchiveLoading);
     searchState.timer = window.setTimeout(function () {
       searchState.timer = 0;
-      requestArchive(key, query);
+      requestArchive(key, query, 0);
     }, SEARCH_DEBOUNCE_MS);
   }
 
   function renderSearch() {
     var raw = $("#wp-q").value || "";
-    var q = raw.trim().toLowerCase();
+    var q = normalizeSearchKey(raw);
     var ids = allIds.filter(function (id) {
       if (!q) return true;
       return (searchText[id] || "").indexOf(q) !== -1;

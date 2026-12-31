@@ -216,4 +216,7 @@ test("archive search is debounced, abortable and cached so typing stays fast", a
   assert.ok(js.includes("storeArchiveResult"));
   assert.ok(/fetch\(url,/.test(js), "only the configured search endpoint is fetched");
   assert.ok(!/fetch\(["']https?:/.test(js), "no hardcoded network host in the player script");
+  assert.ok(js.includes("SEARCH_MAX_CHARS = 80"));
+  assert.ok(js.includes("normalizeSearchKey"));
+  assert.ok(js.includes("SEARCH_RETRY_DELAY_MS"));
 });
