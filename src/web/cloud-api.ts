@@ -494,19 +494,32 @@ export class WebCloudApi {
     }
   }
 
-  async fetchArtistDetail(artistId: string): Promise<CloudArtistDetailPayload | null> {
+  async fetchArtistDetail(
+    artistId: string,
+    options?: { name?: string; bypassCache?: boolean }
+  ): Promise<CloudArtistDetailPayload | null> {
     const cleanId = artistId.trim();
-    if (!cleanId) return null;
-    const cached = this.artistCache.get(cleanId);
-    if (cached) return cached;
+    const nameHint = options?.name?.trim() || '';
+    if (!cleanId && !nameHint) return null;
+    const cacheKey = cleanId || `name:${nameHint.toLowerCase()}`;
+    if (!options?.bypassCache) {
+      const cached = this.artistCache.get(cacheKey);
+      if (cached) return cached;
+    }
 
-    const [detailRaw, tracksRaw] = await Promise.all([
-      this.fetchJson(`/v1/artists/${encodeURIComponent(cleanId)}`, { auth: false }),
-      this.fetchJson(`/v1/artists/${encodeURIComponent(cleanId)}/tracks?limit=250`, { auth: false }).catch(() => ({ items: [] }))
-    ]);
+    const qs = new URLSearchParams();
+    if (nameHint) qs.set('name', nameHint);
+    const detailPath = `/v1/artists/${encodeURIComponent(cleanId || `ar-lookup`)}${qs.toString() ? `?${qs.toString()}` : ''}`;
+    const detailRaw = await this.fetchJson(detailPath, { auth: false });
     const detail = asRecord(detailRaw) ?? {};
     const artistObj = asRecord(detail.artist) ?? detail;
-    const name = str(artistObj.name) || 'Unknown artist';
+    const resolvedId = str(artistObj.id || artistObj._id) || cleanId;
+    const name = str(artistObj.name) || nameHint || 'Unknown artist';
+    const tracksRaw = resolvedId
+      ? await this.fetchJson(`/v1/artists/${encodeURIComponent(resolvedId)}/tracks?limit=250`, { auth: false }).catch(
+          () => ({ items: [] })
+        )
+      : { items: [] };
     const rawAlbums = Array.isArray(detail.albums) ? detail.albums : [];
     const albums: CatalogAlbum[] = [];
     const coverByAlbumId = new Map<string, string>();
@@ -534,7 +547,7 @@ export class WebCloudApi {
         mbid: null,
         description: null,
         sourceUrl: null,
-        externalIds: { muifyCloudArtistId: cleanId },
+        externalIds: { muifyCloudArtistId: resolvedId },
         tracks: [],
         sources: ['muify-cloud']
       });
@@ -552,7 +565,7 @@ export class WebCloudApi {
     });
 
     const payload: CloudArtistDetailPayload = {
-      id: cleanId,
+      id: resolvedId,
       name,
       bio: str(artistObj.bio) || str(artistObj.shortBio) || null,
       imageUrl: normalizeImageUrl(artistObj.imageUrl),
@@ -563,7 +576,10 @@ export class WebCloudApi {
       albums,
       tracks: normalizedTracks
     };
-    this.artistCache.set(cleanId, payload);
+    if (payload.albums.length > 0 || payload.tracks.length > 0) {
+      this.artistCache.set(cacheKey, payload);
+      if (resolvedId && resolvedId !== cacheKey) this.artistCache.set(resolvedId, payload);
+    }
     return payload;
   }
 

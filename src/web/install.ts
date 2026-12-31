@@ -176,6 +176,7 @@ export function createWebMuifyApi(options: { baseUrl?: string } = {}): { api: Mu
   let playbackState: PersistedPlaybackState | null = null;
   let history: HistoryState = defaultHistoryState();
   let enrichment: EnrichmentState = defaultEnrichmentState();
+  const cloudArtistIdByLocalId = new Map<string, string>();
   let downloads: DownloadTask[] = [];
   let smartDownloads: Record<string, SmartDownloadState> = {};
   let offlineDownloads: Record<string, CloudOfflineDownload> = {};
@@ -1263,13 +1264,50 @@ export function createWebMuifyApi(options: { baseUrl?: string } = {}): { api: Mu
       return { albumId, added, updated, profile: enrichment.albums[albumId] ?? null };
     },
 
-    async enrichArtist(artistId: string): Promise<ArtistProfile | null> {
-      const cloudArtistId = artistId.startsWith('ar-')
-        ? artistId
-        : Object.values(library.tracks).find((t) => `artist:${encodeURIComponent(t.artist.toLowerCase())}` === artistId)?.cloud?.artistId;
+    async enrichArtist(artistId: string, nameHint?: string | null, force?: boolean): Promise<ArtistProfile | null> {
+      const decodedName =
+        nameHint?.trim() ||
+        enrichment.artists[artistId]?.name ||
+        (artistId.startsWith('artist:') ? (() => {
+          try {
+            return decodeURIComponent(artistId.slice('artist:'.length));
+          } catch {
+            return '';
+          }
+        })() : '');
+      const cloudArtistId =
+        (artistId.startsWith('ar-') ? artistId : '') ||
+        cloudArtistIdByLocalId.get(artistId) ||
+        Object.values(library.tracks).find(
+          (t) => `artist:${encodeURIComponent(t.artist.toLowerCase())}` === artistId
+        )?.cloud?.artistId ||
+        (decodedName ? `ar-${sha1Hex(decodedName.toLowerCase()).slice(0, 16)}` : '');
       if (!cloudArtistId) return enrichment.artists[artistId] ?? null;
-      const detail = await cloudApi.fetchArtistDetail(cloudArtistId);
-      if (!detail) return null;
+      let detail = null;
+      try {
+        detail = await cloudApi.fetchArtistDetail(cloudArtistId, {
+          name: decodedName || undefined,
+          bypassCache: Boolean(force)
+        });
+      } catch {
+        return enrichment.artists[artistId] ?? null;
+      }
+      if (!detail) return enrichment.artists[artistId] ?? null;
+      cloudArtistIdByLocalId.set(artistId, detail.id);
+      if (detail.tracks.length > 0) {
+        const nextTracks = { ...library.tracks };
+        let changed = false;
+        for (const hit of detail.tracks) {
+          const cloudId = hit.track.providerId || '';
+          const existing = cloudId ? nextTracks[cloudLocalTrackId(cloudId)] ?? null : null;
+          const mapped = catalogHitToTrack(hit, existing);
+          if (!existing || existing.coverUrl !== mapped.coverUrl || existing.durationMs !== mapped.durationMs) {
+            nextTracks[mapped.id] = mapped;
+            changed = true;
+          }
+        }
+        if (changed) setLibrary({ ...library, tracks: nextTracks });
+      }
       const profile: ArtistProfile = {
         artistId,
         mbid: null,
@@ -1300,7 +1338,7 @@ export function createWebMuifyApi(options: { baseUrl?: string } = {}): { api: Mu
           albumId: al.providerItemId ?? null
         })),
         sourceUrls: {},
-        sources: ['muify-cloud'],
+        sources: [],
         enrichedAt: Date.now()
       };
       enrichment = {
@@ -1413,19 +1451,79 @@ export function createWebMuifyApi(options: { baseUrl?: string } = {}): { api: Mu
     },
 
     async ensureCatalogArtist(artist: CatalogArtist): Promise<string> {
-      const artistCloudId = artist.providerItemId;
+      const artistCloudId = artist.providerItemId || `ar-${sha1Hex(artist.name.toLowerCase()).slice(0, 16)}`;
       const localArtistId = `artist:${encodeURIComponent(artist.name.toLowerCase())}`;
-      const isExternal = artist.inArchive === false || !artistCloudId || artistCloudId.startsWith('ext:');
-      if (isExternal) {
-        void cloudApi.discoverArtists(
-          [
-            {
-              name: artist.name,
-              externalIds: artist.externalIds
-            }
-          ],
-          accountApi.getCsrfToken()
-        );
+      cloudArtistIdByLocalId.set(localArtistId, artistCloudId);
+      let detail = null;
+      try {
+        detail = await cloudApi.fetchArtistDetail(artistCloudId, { name: artist.name });
+      } catch {
+        detail = null;
+      }
+      if (detail) {
+        cloudArtistIdByLocalId.set(localArtistId, detail.id);
+        if (detail.tracks.length > 0) {
+          const nextTracks = { ...library.tracks };
+          for (const hit of detail.tracks) {
+            const cloudId = hit.track.providerId || '';
+            const existing = cloudId ? nextTracks[cloudLocalTrackId(cloudId)] ?? null : null;
+            const mapped = catalogHitToTrack(hit, existing);
+            nextTracks[mapped.id] = mapped;
+          }
+          setLibrary({ ...library, tracks: nextTracks });
+        }
+        const profile: ArtistProfile = {
+          artistId: localArtistId,
+          mbid: artist.mbid ?? null,
+          name: detail.name || artist.name,
+          sortName: detail.name || artist.name,
+          disambiguation: artist.disambiguation ?? null,
+          bio: detail.bio || artist.disambiguation || null,
+          shortBio: (detail.bio || artist.disambiguation || '').slice(0, 200) || null,
+          imageUrl: detail.imageUrl ?? artist.imageUrl ?? null,
+          coverId: detail.imageUrl ?? artist.imageUrl ?? null,
+          genres: detail.genres.length > 0 ? detail.genres : artist.genres ?? [],
+          tags: [],
+          country: detail.country,
+          area: detail.country,
+          formedYear: detail.formedYear,
+          disbandedYear: null,
+          members: detail.members,
+          aliases: [],
+          discography: detail.albums.map((al) => ({
+            title: al.title,
+            mbid: null,
+            year: al.year ?? null,
+            releaseDate: al.releaseDate ?? null,
+            albumType: al.albumType ?? 'album',
+            coverUrl: al.coverUrl ?? null,
+            coverId: al.coverUrl ?? null,
+            trackCount: al.trackCount ?? null,
+            albumId: al.providerItemId ?? null
+          })),
+          sourceUrls: {},
+          sources: [],
+          enrichedAt: Date.now()
+        };
+        enrichment = {
+          ...enrichment,
+          artists: { ...enrichment.artists, [localArtistId]: profile, [detail.id]: profile },
+          updatedAt: Date.now()
+        };
+        enrichmentEvents.emit(enrichment);
+        void kvSet('enrichment', enrichment);
+      } else {
+        if (artist.inArchive === false || !artist.providerItemId || artist.providerItemId.startsWith('ext:')) {
+          void cloudApi.discoverArtists(
+            [
+              {
+                name: artist.name,
+                externalIds: artist.externalIds
+              }
+            ],
+            accountApi.getCsrfToken()
+          );
+        }
         if (!enrichment.artists[localArtistId]) {
           const profile: ArtistProfile = {
             artistId: localArtistId,
@@ -1457,21 +1555,6 @@ export function createWebMuifyApi(options: { baseUrl?: string } = {}): { api: Mu
           };
           enrichmentEvents.emit(enrichment);
           void kvSet('enrichment', enrichment);
-        }
-        return localArtistId;
-      }
-      if (artistCloudId) {
-        const detail = await cloudApi.fetchArtistDetail(artistCloudId);
-        if (detail) {
-          const nextTracks = { ...library.tracks };
-          for (const hit of detail.tracks) {
-            const cloudId = hit.track.providerId || '';
-            const existing = cloudId ? nextTracks[cloudLocalTrackId(cloudId)] ?? null : null;
-            const mapped = catalogHitToTrack(hit, existing);
-            nextTracks[mapped.id] = mapped;
-          }
-          setLibrary({ ...library, tracks: nextTracks });
-          await api.enrichArtist(localArtistId);
         }
       }
       return localArtistId;

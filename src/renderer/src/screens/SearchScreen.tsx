@@ -560,7 +560,7 @@ export function SearchScreen() {
           <button type="button" className="unified-song-row__meta" onClick={() => void openUnifiedTrack(item, true)}>
             <span className="unified-song-row__title">{track.title}</span>
             <span className="unified-song-row__sub">
-              <span>{track.artist}</span>
+              <span className="unified-song-row__artist">{track.artist}</span>
               {cloudReady ? (
                 <span className="track-cloud-pill">
                   <CloudIcon size={12} />
@@ -611,7 +611,7 @@ export function SearchScreen() {
         >
           <span className="unified-song-row__title">{title}</span>
           <span className="unified-song-row__sub">
-            <span>{artistLine}</span>
+            <span className="unified-song-row__artist">{artistLine}</span>
             {cloudStreamable ? (
               <span className="track-cloud-pill">
                 <CloudIcon size={12} />

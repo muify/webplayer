@@ -35,8 +35,26 @@ export function AlbumScreen({ albumId }: { albumId: string }) {
   const { navigate } = useNavigation();
   const { toast } = useToast();
   const albumMenu = useAlbumMenu();
-  const album = albums.find((item) => item.id === albumId);
   const profile = enrichment.albums[albumId] ?? null;
+  const album = useMemo(() => {
+    const found = albums.find((item) => item.id === albumId);
+    if (found) return found;
+    if (profile) {
+      return {
+        id: albumId,
+        title: profile.title || albumId,
+        artist: profile.artistName || '',
+        albumArtist: profile.artistName || '',
+        year: profile.year ?? null,
+        genre: profile.genres?.[0] ?? null,
+        coverId: profile.coverId ?? null,
+        trackIds: [],
+        durationMs: 0,
+        addedAt: profile.enrichedAt || 0
+      };
+    }
+    return undefined;
+  }, [albums, albumId, profile]);
   const requestedRef = useRef<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 

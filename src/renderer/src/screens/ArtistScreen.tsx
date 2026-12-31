@@ -33,6 +33,7 @@ export function ArtistScreen({ artistId }: { artistId: string }) {
     tracksById,
     enrichment,
     enrichArtist,
+    ensureCatalogAlbum,
     isLiked,
     isTrackPlayable,
     hasLocalFile,
@@ -44,8 +45,32 @@ export function ArtistScreen({ artistId }: { artistId: string }) {
   const { navigate } = useNavigation();
   const { openSearch } = useSearch();
   const artistMenu = useArtistMenu();
-  const artist = artists.find((item) => item.id === artistId);
   const profile = enrichment.artists[artistId] ?? null;
+  const decodedName = useMemo(() => {
+    if (!artistId.startsWith('artist:')) return '';
+    try {
+      return decodeURIComponent(artistId.slice('artist:'.length)).replace(/\b\w/g, (ch) => ch.toUpperCase());
+    } catch {
+      return '';
+    }
+  }, [artistId]);
+  const artist = useMemo(() => {
+    const found = artists.find((item) => item.id === artistId);
+    if (found) return found;
+    if (profile || artistId.startsWith('artist:')) {
+      return {
+        id: artistId,
+        name: profile?.name || decodedName || artistId,
+        trackIds: [],
+        albumIds: [],
+        coverId: profile?.coverId ?? null,
+        genre: profile?.genres?.[0] ?? null,
+        durationMs: 0,
+        addedAt: profile?.enrichedAt || 0
+      };
+    }
+    return undefined;
+  }, [artists, artistId, profile, decodedName]);
   const requestedRef = useRef<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [showAllPopular, setShowAllPopular] = useState(false);
@@ -70,6 +95,21 @@ export function ArtistScreen({ artistId }: { artistId: string }) {
       .slice()
       .sort((a, b) => (b.year ?? 9999) - (a.year ?? 9999) || compareText(a.title, b.title));
   }, [artist, albums]);
+
+  // Background auto-fill while the Cloud Archive finishes crawling a newly clicked artist.
+  useEffect(() => {
+    if (!artist) return;
+    const hasAlbums = artistAlbums.length > 0 || (profile?.discography?.length ?? 0) > 0;
+    if (tracks.length > 0 && hasAlbums) return;
+    const timers = [8000, 20000].map((delay) =>
+      window.setTimeout(() => {
+        void enrichArtist(artist.id, artist.name, true);
+      }, delay)
+    );
+    return () => {
+      for (const timer of timers) window.clearTimeout(timer);
+    };
+  }, [artist, artistAlbums.length, profile?.discography?.length, tracks.length, enrichArtist]);
 
   if (!artist) {
     return (
@@ -320,7 +360,38 @@ export function ArtistScreen({ artistId }: { artistId: string }) {
                       </span>
                     </span>
                     {localAlbumId ? (
-                      <button type="button" className="btn btn--outline btn--sm" onClick={() => navigate({ name: 'album', id: localAlbumId })}>
+                      <button
+                        type="button"
+                        className="btn btn--outline btn--sm"
+                        onClick={() => {
+                          if (albums.some((album) => album.id === localAlbumId)) {
+                            navigate({ name: 'album', id: localAlbumId });
+                            return;
+                          }
+                          void ensureCatalogAlbum({
+                            providerId: 'muify-cloud',
+                            providerItemId: release.albumId ?? localAlbumId,
+                            title: release.title,
+                            artistName: artist.name,
+                            year: release.year ?? null,
+                            releaseDate: release.releaseDate ?? null,
+                            albumType: release.albumType || 'album',
+                            coverUrl: release.coverUrl ?? null,
+                            trackCount: release.trackCount ?? null,
+                            label: null,
+                            genres: [],
+                            tags: [],
+                            mbid: release.mbid ?? null,
+                            description: null,
+                            sourceUrl: null,
+                            externalIds: {},
+                            tracks: [],
+                            sources: []
+                          }).then((targetId) => {
+                            if (targetId) navigate({ name: 'album', id: targetId });
+                          });
+                        }}
+                      >
                         {t('common.open')}
                       </button>
                     ) : (
